@@ -354,8 +354,8 @@ public static class ToolFormsSeeder
         ("MATURITY", "سنجش بلوغ و آمادگی سازمان", "۱۰ حوزه / ۶۰ شاخص با ضریب شواهد و گیت شروط حیاتی", ToolKind.Assessment,
             Json(new { domains = 10, questions = 60, evidenceOptions = new[] { "بدون مدرک", "مدرک محدود یا قدیمی", "مدرک معتبر و جاری" } }), 25),
 
-        ("AMBIDEXTERITY", "ابزار تشخیصی دوسویی سازمانی", "۵ بخش و ۱۵ پرسش برای سنجش توازن بهره‌برداری و کاوش سازمان", ToolKind.Assessment,
-            Json(new { sections = 5, questionsPerSection = 3, scale = 5 }), 27),
+        ("AMBIDEXTERITY", "ابزار تشخیصی دوسویی سازمانی", "۷ بخش و ۲۱ پرسش برای سنجش توازن بهره‌برداری و کاوش، با ماتریس SWOT و TOWS", ToolKind.Assessment,
+            Json(new { sections = 7, questionsPerSection = 3, scale = 5, swot = true }), 27),
 
         ("STARTUP-ASSESS", "ارزیابی استارتاپ", "مدل ارزیابی چندمعیاره: ۱۰ محور، ۶۰ معیار با مرحله‌بندی، ریسک بحرانی و کیفیت شاهد", ToolKind.Assessment,
             Json(new

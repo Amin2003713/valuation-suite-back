@@ -33,9 +33,18 @@ public sealed class OrganizationalAmbidexterityRunner : IToolRunner
         ("strategy", 3),
         ("structure", 3),
         ("culture", 3),
+        ("people", 3),
         ("processes", 3),
         ("portfolio", 3),
+        ("environment", 3),
     ];
+
+    /** The external section forms the O/T half of the SWOT; never S/W. */
+    private const string EnvironmentKey = "environment";
+
+    /** A section counts as a SWOT item at these scores (same bands as status). */
+    private const double SwotHighMin = 3.5;
+    private const double SwotLowMax = 2.5;
 
     private const double StrongMin = 3.5;
     private const double FairMin = 2.5;
@@ -115,6 +124,28 @@ public sealed class OrganizationalAmbidexterityRunner : IToolRunner
             .Where(g => g.Length > 0)
             .ToArray();
 
+        // ── SWOT (internal from section status, external from the environment answers)
+        // TOWS pairings follow Weihrich (1982): a pairing exists when both of its
+        // sides have at least one item, so the page can flag the strategies that
+        // are actually available to this organisation.
+        var strengths = rows.Where(r => r.Key != EnvironmentKey && r.Status == "strong").Select(r => r.Key).ToArray();
+        var weaknesses = rows.Where(r => r.Key != EnvironmentKey && r.Status == "weak").Select(r => r.Key).ToArray();
+
+        var envAnswers = answers.TryGetValue(EnvironmentKey, out var env) ? env : null;
+        var opportunities = envAnswers is null
+            ? []
+            : Enumerable.Range(0, envAnswers.Length).Where(j => envAnswers[j] >= 4).ToArray();
+        var threats = envAnswers is null
+            ? []
+            : Enumerable.Range(0, envAnswers.Length).Where(j => envAnswers[j] is not null and not 0 && envAnswers[j] <= 2).ToArray();
+
+        var swot = new AmbidexteritySwot(
+            strengths, weaknesses, opportunities, threats,
+            strengths.Length > 0 && opportunities.Length > 0,
+            strengths.Length > 0 && threats.Length > 0,
+            weaknesses.Length > 0 && opportunities.Length > 0,
+            weaknesses.Length > 0 && threats.Length > 0);
+
         var result = new AmbidexterityResult(
             rows,
             overall,
@@ -123,7 +154,8 @@ public sealed class OrganizationalAmbidexterityRunner : IToolRunner
             complete,
             order.Length,
             order,
-            roadmap);
+            roadmap,
+            swot);
 
         return new ToolRunOutcome(result, result.OverallPercent, i.Name);
     }
@@ -147,6 +179,16 @@ public sealed class OrganizationalAmbidexterityRunner : IToolRunner
         int? Rank,
         int[] TipIndexes);
 
+    public sealed record AmbidexteritySwot(
+        string[] Strengths,
+        string[] Weaknesses,
+        int[] Opportunities,
+        int[] Threats,
+        bool So,
+        bool St,
+        bool Wo,
+        bool Wt);
+
     public sealed record AmbidexterityResult(
         AmbidexteritySectionResult[] Sections,
         double? Overall,
@@ -155,5 +197,6 @@ public sealed class OrganizationalAmbidexterityRunner : IToolRunner
         bool Complete,
         int AnsweredSections,
         string[] Order,
-        string[][] Roadmap);
+        string[][] Roadmap,
+        AmbidexteritySwot Swot);
 }

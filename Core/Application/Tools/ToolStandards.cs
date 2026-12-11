@@ -282,11 +282,13 @@ public static class ToolStandards
             ]),
 
         new("AMBIDEXTERITY", "O'Reilly & Tushman ambidexterity framework", null, null,
-            ["Exploration/exploitation axis scoring"],
+            ["Exploration/exploitation axis scoring", "SWOT + TOWS (Weihrich)"],
             [
                 E("Exploration vs exploitation balance", StandardCoverage.InApp, "Axis scoring."),
                 E("Leadership/structural view", StandardCoverage.Partial, "Attitude questions only."),
-                E("Action roadmap", StandardCoverage.Missing, "Not generated."),
+                E("SWOT matrix", StandardCoverage.InApp, "Internal from section scores, external from the environment section."),
+                E("TOWS strategies", StandardCoverage.InApp, "SO/ST/WO/WT availability flags."),
+                E("Action roadmap", StandardCoverage.InApp, "90-day / 6-month / 12-month groups."),
             ]),
     ];
 
