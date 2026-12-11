@@ -44,10 +44,11 @@ public sealed class IpscoreRunner : IToolRunner
             var finance = BuildFinance(p.Financials, npv);
             var coverage = BuildCoverage(p.Answers);
             var answerCount = p.Answers?.Count(a => a.Value >= 1) ?? 0;
+            var recommendation = Recommend(quadrant, npv);
 
             return new IpscorePatentResult(
                 p.Id, p.Title, p.AppNo, p.PatNo, scores, overall, npv, quadrant,
-                finance, coverage, answerCount);
+                finance, coverage, answerCount, recommendation);
         }).ToList();
 
         var portfolioAvg = patents.Count > 0 ? Math.Round(patents.Average(p => p.Overall), 1) : 0;
@@ -238,9 +239,27 @@ public sealed class IpscoreRunner : IToolRunner
         double? PaybackYears,
         double? Roi);
 
+    /// <summary>
+    ///     Portfolio decision for one patent, straight from the EPO IPscore
+    ///     opportunity/risk matrix plus the financial forecast:
+    ///     invest  — high opportunity, low risk and a positive NPV;
+    ///     protect — high opportunity but the legal/finance side must be fixed first;
+    ///     keep    — low opportunity but cheap to hold (maintain, do not grow);
+    ///     license — the technology has value but owning the whole investment does not pay;
+    ///     divest  — low opportunity, positive value: sell or out-license it;
+    ///     abandon — low opportunity and negative NPV: stop paying renewals.
+    /// </summary>
+    private static string Recommend(string quadrant, long npv) => quadrant switch
+    {
+        "golden" => npv >= 0 ? "invest" : "license",
+        "risky" => npv >= 0 ? "protect" : "license",
+        "cheap" => npv >= 0 ? "keep" : "abandon",
+        _ => npv >= 0 ? "divest" : "abandon",
+    };
+
     public sealed record IpscorePatentResult(
         int Id, string Title, string? AppNo, string? PatNo, IpscoreScores Scores, int Overall, long Npv, string Quadrant,
-        IpscoreFinance Finance, IpscoreCategoryCoverage Coverage, int AnswerCount);
+        IpscoreFinance Finance, IpscoreCategoryCoverage Coverage, int AnswerCount, string Recommendation);
 
     public sealed record IpscoreQuadrants(int Golden, int Risky, int Cheap, int Divest);
 
