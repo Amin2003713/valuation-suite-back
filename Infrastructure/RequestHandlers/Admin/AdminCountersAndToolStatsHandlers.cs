@@ -244,6 +244,18 @@ public sealed class GetAdminToolStatsQueryHandler(IToolSubmissionQueries submiss
                         list.Add((key, d * 10));
                 }
             }
+            else if (root.TryGetProperty("domains", out var domains) && domains.ValueKind == JsonValueKind.Array)
+            {
+                // MATURITY: domains[] { key, score 0–100, analysis } — one per domain.
+                foreach (var d in domains.EnumerateArray())
+                {
+                    if (d.ValueKind != JsonValueKind.Object) continue;
+                    var key = d.TryGetProperty("key", out var k) && k.ValueKind == JsonValueKind.String ? k.GetString() : null;
+                    if (key is null) continue;
+                    if (d.TryGetProperty("score", out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var ds) && ds >= 0 && ds <= 100)
+                        list.Add((key, ds));
+                }
+            }
             else if (root.TryGetProperty("patents", out var patents) && patents.ValueKind == JsonValueKind.Array)
             {
                 // IPscore: patents[].scores { legal, tech, market, finance, strategy } (0–100).

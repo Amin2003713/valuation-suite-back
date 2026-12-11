@@ -230,6 +230,19 @@ public sealed class GetToolBenchmarkQueryHandler(
                         foreach (var (key, v) in raw)
                             metrics[key] = v * 10;
                 }
+                else if (root.TryGetProperty("domains", out var domains) && domains.ValueKind == JsonValueKind.Array)
+                {
+                    // MATURITY: one row per domain — { key, score 0–100, analysis }.
+                    // Keyed by the domain key so the ten radar axes line up.
+                    foreach (var d in domains.EnumerateArray())
+                    {
+                        if (d.ValueKind != JsonValueKind.Object) continue;
+                        var key = d.TryGetProperty("key", out var k) && k.ValueKind == JsonValueKind.String ? k.GetString() : null;
+                        if (key is null) continue;
+                        var score = ReadScore(d);
+                        if (score is { } v) metrics[key] = v;
+                    }
+                }
                 else if (root.TryGetProperty("patents", out var patents) && patents.ValueKind == JsonValueKind.Array)
                 {
                     // IPscore: each patent carries { scores: { legal, tech, market,
