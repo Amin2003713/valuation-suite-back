@@ -52,6 +52,7 @@ public static class ToolRunnerRegistration
         services.AddSingleton<IToolRunner, DigitalAiReadinessRunner>();
         services.AddSingleton<IToolRunner, MaturityAssessmentRunner>();
         services.AddSingleton<IToolRunner, OrganizationalAmbidexterityRunner>();
+        services.AddSingleton<IToolRunner, HumanCapitalAssessmentRunner>();
         services.AddSingleton<IToolRunner, StartupAssessmentRunner>();
 
         services.AddSingleton<IToolRunnerResolver, ToolRunnerResolver>();

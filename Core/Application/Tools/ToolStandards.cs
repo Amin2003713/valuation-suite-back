@@ -290,6 +290,16 @@ public static class ToolStandards
                 E("TOWS strategies", StandardCoverage.InApp, "SO/ST/WO/WT availability flags."),
                 E("Action roadmap", StandardCoverage.InApp, "90-day / 6-month / 12-month groups."),
             ]),
+
+        new("HCA", "ISO 30201:2026 — Human resources management systems (with ISO/TC 260 HR standards)", "2026", "https://www.iso.org/search.html?q=ISO%2030201",
+            ["Question-bank and QuickCheck scoring", "Topical nine-dimension standards crosswalk", "Gap-based improvement recommendations"],
+            [
+                E("Structured HR system self-assessment", StandardCoverage.InApp, "90 Yes/No questions across 9 dimensions and 45 subcriteria."),
+                E("QuickCheck screening", StandardCoverage.InApp, "18-item 0–5 rapid screen covering all nine dimensions."),
+                E("Topical standards crosswalk", StandardCoverage.InApp, "P/S/C alignment matrix across ISO 30201, ISO 30414 and related standards."),
+                E("Clause-by-clause ISO 30201 mapping", StandardCoverage.Missing, "The crosswalk is topical, not a formal clause map."),
+                E("Audit evidence register", StandardCoverage.Missing, "Answers are recorded, but per-question evidence is not stored."),
+            ]),
     ];
 
     public static ToolStandardRow? For(string toolCode) =>

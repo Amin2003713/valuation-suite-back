@@ -38,6 +38,7 @@ public static class ToolRegistry
             ["DIGITAL-AI"] = new(typeof(DigitalAiReadinessSubmission), typeof(DigitalAiReadinessQuestion), typeof(DigitalAiReadinessLocalization)),
             ["MATURITY"] = new(typeof(MaturityAssessmentSubmission), typeof(MaturityAssessmentQuestion), typeof(MaturityAssessmentLocalization)),
             ["AMBIDEXTERITY"] = new(typeof(OrganizationalAmbidexteritySubmission), typeof(OrganizationalAmbidexterityQuestion), typeof(OrganizationalAmbidexterityLocalization)),
+            ["HCA"] = new(typeof(HumanCapitalAssessmentSubmission), typeof(HumanCapitalAssessmentQuestion), typeof(HumanCapitalAssessmentLocalization)),
         };
 
     public static IEnumerable<Type> SubmissionTypes => ByToolCode.Values.Select(v => v.Submission);

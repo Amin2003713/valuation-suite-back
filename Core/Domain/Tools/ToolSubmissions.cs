@@ -58,3 +58,5 @@ public sealed class DigitalAiReadinessSubmission : ToolSubmissionBase;
 public sealed class MaturityAssessmentSubmission : ToolSubmissionBase;
 
 public sealed class OrganizationalAmbidexteritySubmission : ToolSubmissionBase;
+
+public sealed class HumanCapitalAssessmentSubmission : ToolSubmissionBase;

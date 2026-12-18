@@ -119,6 +119,7 @@ public static class ToolFormsSeeder
         ["MATURITY"] = ("Organisation Maturity Assessment", "10 domains / 60 indicators with evidence weighting and critical gates"),
         ["STARTUP-ASSESS"] = ("Startup Assessment", "Multi-criteria startup assessment: 10 axes / 60 criteria with stages, critical-risk flags and evidence quality"),
         ["AMBIDEXTERITY"] = ("Organizational Ambidexterity Diagnostic", "5 sections / 15 questions: balance between exploitation and exploration"),
+        ["HCA"] = ("HERDOK HCA — Human Capital Assessment & Intelligence", "9 dimensions / 45 subcriteria / 90 Yes-No questions + 18-item QuickCheck"),
     };
 
     /// <summary>
@@ -158,6 +159,7 @@ public static class ToolFormsSeeder
             ["MATURITY"] = (0, 150_000, "maturity-assessment"),
             ["STARTUP-ASSESS"] = (0, 150_000, "startup-assessment"),
             ["AMBIDEXTERITY"] = (0, 150_000, "organizational-ambidexterity"),
+            ["HCA"] = (0, 150_000, "human-capital-assessment"),
         };
 
         public static (long Advanced, long Advice, string Route) For(string code) =>
@@ -356,6 +358,9 @@ public static class ToolFormsSeeder
 
         ("AMBIDEXTERITY", "ابزار تشخیصی دوسویی سازمانی", "۷ بخش و ۲۱ پرسش برای سنجش توازن بهره‌برداری و کاوش، با ماتریس SWOT و TOWS", ToolKind.Assessment,
             Json(new { sections = 7, questionsPerSection = 3, scale = 5, swot = true }), 27),
+
+        ("HCA", "HERDOK HCA — ارزیابی سرمایه انسانی", "۹ بُعد، ۴۵ زیرمعیار، ۹۰ سؤال بله/خیر، QuickCheck ۱۸ سؤالی، ماتریس تطبیق استانداردها و پیشنهادهای هوشمند", ToolKind.Assessment,
+            Json(new { dimensions = 9, subcriteria = 45, questions = 90, quickCheck = 18, scale = 5 }), 28),
 
         ("STARTUP-ASSESS", "ارزیابی استارتاپ", "مدل ارزیابی چندمعیاره: ۱۰ محور، ۶۰ معیار با مرحله‌بندی، ریسک بحرانی و کیفیت شاهد", ToolKind.Assessment,
             Json(new
