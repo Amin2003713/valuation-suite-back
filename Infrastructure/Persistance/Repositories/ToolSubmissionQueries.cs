@@ -35,7 +35,15 @@ public static class ToolSubmissionQuery
     public static IQueryable<ToolSubmissionRow> ByTool(DbContext db, string toolCode)
     {
         if (!ToolRegistry.TryGetSubmission(toolCode, out var type))
-            return Queryable.AsQueryable(Array.Empty<ToolSubmissionRow>());
+        {
+            // Unknown code (e.g. tools that keep no rows in the per-tool tables).
+            // Must stay an EF query so async operators (ToListAsync) work; a plain
+            // EnumerableQuery would throw InvalidOperationException at run time.
+            var first = ToolRegistry.SubmissionTypes.FirstOrDefault();
+            return first is null
+                ? All(db).Take(0)
+                : ProjectSet(db, first).Where(_ => false);
+        }
 
         return ProjectSet(db, type);
     }

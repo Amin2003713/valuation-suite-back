@@ -60,6 +60,25 @@ public static class ToolFormsSeeder
         var retired = existingRows.Where(t => RetiredToolCodes.Contains(t.ToolCode, StringComparer.OrdinalIgnoreCase)).ToList();
         if (retired.Count > 0) db.Set<ToolForm>().RemoveRange(retired);
 
+        /* Renamed tool: existing installs keep the old seeded default title. Only
+         * the exact old default is replaced, so an admin-edited title is safe. */
+        var toxicity = existingRows.FirstOrDefault(t => t.ToolCode == "TOXICITY");
+        var titleRenamed = false;
+        if (toxicity is not null && toxicity.Title == "ارزیابی ریسک سمی‌بودن محیط کار")
+        {
+            toxicity.Title = "ارزیابی امنیت روانی محیط کار";
+            titleRenamed = true;
+        }
+        /* Same guard for the description: only the exact old seeded default is
+         * upgraded to the v0.2 eight-domain wording (admin edits are preserved). */
+        if (toxicity is not null && toxicity.Description ==
+            "پروفایل ریسک ۶ حوزه‌ای با ۳۰ گویه مستقل، شاخص‌های پیامد جداگانه و غربال تجربه رفتارهای منفی (پژوهش‌محور، اعتبارسنجی‌نشده)")
+        {
+            toxicity.Description =
+                "پروفایل ریسک ۸ حوزه‌ای با ۴۰ گویه مستقل، شاخص‌های پیامد جداگانه، غربال تجربه رفتارهای منفی و نشانگر کیفیت پاسخ (پژوهش‌محور، اعتبارسنجی‌نشده)";
+            titleRenamed = true;
+        }
+
         /* Tool-level localization rows: one (language, "") row per tool in its own
          * <Tool>Localizations table, carrying the non-default language title/description
          * (fa lives in the ToolForm base columns). Idempotent — an existing row is
@@ -82,7 +101,7 @@ public static class ToolFormsSeeder
             filled++;
         }
 
-        if (forms.Count == 0 && filled == 0 && retired.Count == 0)
+        if (forms.Count == 0 && filled == 0 && retired.Count == 0 && !titleRenamed)
         {
             logger.LogInformation("Tool forms seed already present, skipping");
             return;
@@ -131,7 +150,7 @@ public static class ToolFormsSeeder
         ["STARTUP-ASSESS"] = ("Startup Assessment", "Multi-criteria startup assessment: 10 axes / 60 criteria with stages, critical-risk flags and evidence quality"),
         ["AMBIDEXTERITY"] = ("Organizational Ambidexterity Diagnostic", "5 sections / 15 questions: balance between exploitation and exploration"),
         ["HCA"] = ("HERDOK HCA - Human Capital Assessment & Intelligence", "9 dimensions / 45 subcriteria / 90 Yes-No questions + 18-item QuickCheck"),
-        ["TOXICITY"] = ("Workplace Toxicity Risk Assessment", "6 risk domains / 30 research-informed items + separate outcome indicators and exposure screen (not yet validated)"),
+        ["TOXICITY"] = ("Workplace Toxicity Risk Assessment", "8 risk domains / 40 research-informed items + separate outcome indicators, exposure screen and response-quality flag (not yet validated)"),
     };
 
     /// <summary>
@@ -375,12 +394,12 @@ public static class ToolFormsSeeder
         ("HCA", "HERDOK HCA — ارزیابی سرمایه انسانی", "۹ بُعد، ۴۵ زیرمعیار، ۹۰ سؤال بله/خیر، QuickCheck ۱۸ سؤالی، ماتریس تطبیق استانداردها و پیشنهادهای هوشمند", ToolKind.Assessment,
             Json(new { dimensions = 9, subcriteria = 45, questions = 90, quickCheck = 18, scale = 5 }), 28),
 
-        ("TOXICITY", "ارزیابی ریسک سمی‌بودن محیط کار", "پروفایل ریسک ۶ حوزه‌ای با ۳۰ گویه مستقل، شاخص‌های پیامد جداگانه و غربال تجربه رفتارهای منفی (پژوهش‌محور، اعتبارسنجی‌نشده)", ToolKind.Assessment,
+        ("TOXICITY", "ارزیابی امنیت روانی محیط کار", "پروفایل ریسک ۸ حوزه‌ای با ۴۰ گویه مستقل، شاخص‌های پیامد جداگانه، غربال تجربه رفتارهای منفی و نشانگر کیفیت پاسخ (پژوهش‌محور، اعتبارسنجی‌نشده)", ToolKind.Assessment,
             Json(new
             {
-                domains = 6,
+                domains = 8,
                 itemsPerDomain = 5,
-                items = 30,
+                items = 40,
                 scale = 5,
                 minItemsPerDomain = 4,
                 outcomes = 4,

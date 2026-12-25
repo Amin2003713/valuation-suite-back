@@ -9,6 +9,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Persistance\Persistence.csproj" />
+    <PackageReference Include="QuestPDF" Version="2025.12.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Persian TTF embedded in the server-side PDF reports (copied next to the binaries). -->
+    <Content Include="Assets\Fonts\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

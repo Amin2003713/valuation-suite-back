@@ -22,7 +22,6 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; analyze; contentFiles; transitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="Resend" Version="0.34.0" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
   </ItemGroup>
 

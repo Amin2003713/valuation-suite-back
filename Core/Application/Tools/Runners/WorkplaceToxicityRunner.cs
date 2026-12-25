@@ -11,16 +11,19 @@ namespace Application.Tools.Runners;
  * OCAI, COPSOQ III, NAQ-R, Edmondson, Gallup Q12, ISO or WHO text is
  * reproduced or scored here.
  *
- * Scoring (config toxicity-v0.1):
- *   raw answer 0..4 → itemScore = awnser / 4 × 100
+ * Scoring (config toxicity-v0.2):
+ *   raw answer 0..4 → itemScore = answer / 4 × 100
  *   risk_i          = reverse ? 100 − itemScore : itemScore
  *   domain D_d      = round(mean(risk_i over answered items), 1)
  *                     only when at least 4 of its 5 items are answered;
  *                     otherwise the domain is not calculable.
- *   overall index   = round(mean(D_1..D_6), 1) only when all six domains
+ *   overall index   = round(mean(D_1..D_8), 1) only when all eight domains
  *                     are calculable; otherwise overall is not reported.
  *   bands           = <30 low · <50 moderate · <70 elevated · else high
  *                     (provisional product hypotheses, not validated cut-offs)
+ *   data quality    = straight-lining flag when ≥20 risk items are answered with
+ *                     a single response option (careless-response check, Meade &
+ *                     Craig 2012); it never changes the score, only adds a note.
  *
  * Outcome indicators (burnout, stress, turnover intention, engagement)
  * are reported separately and never enter the index.
@@ -35,7 +38,7 @@ public sealed class WorkplaceToxicityRunner : IToolRunner
 {
     public string ToolCode => "TOXICITY";
 
-    public const string ConfigVersion = "toxicity-v0.1";
+    public const string ConfigVersion = "toxicity-v0.2";
 
     private const string ClaimStage = "research-informed";
     private const int ItemsPerDomain = 5;
@@ -93,6 +96,20 @@ public sealed class WorkplaceToxicityRunner : IToolRunner
             new("D6-4", true),   // belonging
             new("D6-5", false),  // no realistic path to grow or advance
         ]),
+        new("D7", [
+            new("D7-1", true),   // clear responsibilities and priorities
+            new("D7-2", false),  // conflicting expectations
+            new("D7-3", true),   // major change communicated clearly in advance
+            new("D7-4", false),  // persistent job/conditions insecurity
+            new("D7-5", true),   // consulted when working conditions change
+        ]),
+        new("D8", [
+            new("D8-1", true),   // can rest after hours without work interruptions
+            new("D8-2", false),  // expected to be available outside hours
+            new("D8-3", true),   // flexibility for important personal matters
+            new("D8-4", false),  // leave / recovery time difficult to take
+            new("D8-5", true),   // personal and family life respected
+        ]),
     ];
 
     /* Outcomes are separate from the risk index. "strain" items are direct:
@@ -115,10 +132,11 @@ public sealed class WorkplaceToxicityRunner : IToolRunner
     {
         var i = ToolInput.Bind<ToxicityInput>(input);
 
-        // ── Risk items (keyed by stable id D1-1 … D6-5) ──
+        // ── Risk items (keyed by stable id D1-1 … D8-5) ──
         var rawAnswers = NormalizeDoubleMap(i.Answers);
         var domains = new List<ToxicityDomainResult>(DomainDefs.Length);
         var riskAnswered = 0;
+        var answeredValues = new List<double>();
 
         foreach (var domain in DomainDefs)
         {
@@ -133,6 +151,7 @@ public sealed class WorkplaceToxicityRunner : IToolRunner
                 sum += risk;
                 answered++;
                 riskAnswered++;
+                answeredValues.Add(value);
             }
 
             var calculable = answered >= MinItemsPerDomain;
@@ -168,6 +187,11 @@ public sealed class WorkplaceToxicityRunner : IToolRunner
             outcomes.Add(new ToxicityOutcomeResult(key, score, answered, direction));
         }
 
+        // ── Response quality: straight-lining check (never changes the score) ──
+        var distinctValues = answeredValues.Distinct().Count();
+        var straightLining = answeredValues.Count >= 20 && distinctValues == 1;
+        var dataQuality = new ToxicityDataQuality(straightLining, answeredValues.Count, distinctValues);
+
         // ── Negative-act exposure screen (frequency + duration + optional source) ──
         var exposure = ScoreExposure(i.Exposure);
 
@@ -184,7 +208,8 @@ public sealed class WorkplaceToxicityRunner : IToolRunner
             overallBand,
             domainArr,
             outcomes.ToArray(),
-            exposure);
+            exposure,
+            dataQuality);
 
         return new ToolRunOutcome(result, overall, i.Name);
     }
@@ -331,6 +356,11 @@ public sealed class WorkplaceToxicityRunner : IToolRunner
         bool NeedsFollowUp,
         ToxicityExposureActResult[] Acts);
 
+    public sealed record ToxicityDataQuality(
+        bool StraightLining,
+        int AnsweredRiskItems,
+        int DistinctRiskValues);
+
     public sealed record ToxicityResult(
         string ConfigVersion,
         string ClaimStage,
@@ -344,5 +374,6 @@ public sealed class WorkplaceToxicityRunner : IToolRunner
         string? OverallBand,
         ToxicityDomainResult[] Domains,
         ToxicityOutcomeResult[] Outcomes,
-        ToxicityExposureResult Exposure);
+        ToxicityExposureResult Exposure,
+        ToxicityDataQuality DataQuality);
 }

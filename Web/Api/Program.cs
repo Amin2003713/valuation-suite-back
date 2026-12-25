@@ -10,7 +10,6 @@ using Microsoft.IdentityModel.Tokens;
 using Persistence;
 using Persistence.Services;
 using RequestHandlers;
-using Resend;
 using Swashbuckle.AspNetCore.SwaggerGen;
 using Web.Api.Filters;
 using Web.Api.Services;
@@ -153,17 +152,15 @@ public class Program
             if (string.IsNullOrWhiteSpace(o.AppUrl))
                 o.AppUrl = "http://localhost:3000";
         });
-        // Official Resend .NET SDK (NuGet package "Resend"). Failed sends return
-        // a failed response instead of throwing; the sender logs and returns false.
-        builder.Services.AddHttpClient<ResendClient>();
-        builder.Services.AddOptions<ResendClientOptions>()
-            .Configure<Microsoft.Extensions.Options.IOptions<EmailOptions>>((o, emailOptions) =>
-            {
-                o.ApiToken = emailOptions.Value.ApiKey;
-                o.ThrowExceptions = false;
-            });
-        builder.Services.AddTransient<IResend, ResendClient>();
-        builder.Services.AddTransient<IEmailSender, ResendEmailSender>();
+        // Resend HTTP API client. DNS for api.resend.com goes through Cloudflare /
+        // Google DNS-over-HTTPS so email keeps working on Iranian servers whose
+        // system resolver cannot reach the API domain. Failed sends are logged and
+        // return false from the sender.
+        builder.Services.AddHttpClient("Resend", c =>
+        {
+            c.Timeout = TimeSpan.FromSeconds(30);
+        }).ConfigurePrimaryHttpMessageHandler(() => Web.Api.Services.ResendHttpHandler.Create());
+        builder.Services.AddTransient<IEmailSender, Web.Api.Services.ResendEmailSender>();
 
         // ---- Zarinpal payment gateway ----
         builder.Services.Configure<ZarinpalOptions>(builder.Configuration.GetSection("Zarinpal"));

@@ -28,7 +28,7 @@ public static class ToolQuestionQuery
     public static IQueryable<ToolQuestionRow> ByTool(DbContext db, string toolCode)
     {
         if (!ToolRegistry.TryGetQuestion(toolCode, out var type))
-            return Queryable.AsQueryable(Array.Empty<ToolQuestionRow>());
+            return ProjectSet(db, ToolRegistry.QuestionTypes.First()).Where(_ => false);
 
         return ProjectSet(db, type);
     }

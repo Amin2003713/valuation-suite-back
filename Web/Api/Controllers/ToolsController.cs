@@ -135,15 +135,16 @@ public class ToolsController(
     }
 
     /// <summary>
-    ///     Paid printable report (HTML, print → PDF) for one stored run. Pro subscribers
-    ///     or buyers of that tool's advanced section only; 403 otherwise (server-gated).
+    ///     Server-generated PDF report for one stored run. Owners get the simple
+    ///     version; Pro / advanced buyers and staff get the full version with advanced
+    ///     analytics. The PDF is stored per submission for admins and advisers too.
     /// </summary>
     [HttpGet("submissions/{id:guid}/report")]
     [Authorize]
     public async Task<IActionResult> Report(Guid id, CancellationToken ct)
     {
         var report = await mediator.Send(new ExportToolSubmissionReportQuery(id), ct);
-        return Content(report.Html, "text/html; charset=utf-8");
+        return File(report.Pdf, "application/pdf", report.FileName);
     }
 
     /// <summary>

@@ -115,7 +115,8 @@ public sealed class RunToolCommandHandler(
     ICurrentUserAccessor currentUser,
     IQueryRepository<Domain.Users.ApplicationUser> usersQueries,
     IQueryRepository<ToolForm> toolForms,
-    IMemoryCache cache) : IRequestHandler<RunToolCommand, ToolRunResponse>
+    IMemoryCache cache,
+    SubmissionPdfService pdf) : IRequestHandler<RunToolCommand, ToolRunResponse>
 {
     /// <summary>
     ///     Per-tool question rows only change when staff edit content; they are
@@ -233,6 +234,27 @@ public sealed class RunToolCommandHandler(
         submission.Industry = effectiveIndustry;
 
         await submissions.AddAsync(submission, ct);
+
+        /* Store the server-generated PDF report with the result so the owner, admins
+         * and advisers can download the exact same file later. Best-effort: a PDF
+         * failure must never fail the run itself. */
+        var pdfRow = new ToolSubmissionRow
+        {
+            Id = submission.Id,
+            UserId = effectiveUserId,
+            ToolCode = request.ToolCode,
+            Name = submission.Name,
+            InputJson = submission.InputJson,
+            ResultJson = submission.ResultJson,
+            OverallScore = submission.OverallScore,
+            Language = submission.Language,
+            Status = submission.Status,
+            CompanyId = submission.CompanyId,
+            CompanyName = submission.CompanyName,
+            Industry = submission.Industry,
+            CreatedAt = submission.CreatedAt == default ? DateTime.UtcNow : submission.CreatedAt,
+        };
+        await pdf.TryStoreAsync(pdfRow, advancedIncluded, ct);
 
         return new ToolRunResponse(
             submission.Id,
