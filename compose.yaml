@@ -10,7 +10,7 @@ name: valuation-suite
 
 services:
   db:
-    image: mssql/server
+    image: mcr.microsoft.com/mssql/server
     container_name: valuation-db
     environment:
       ACCEPT_EULA: "Y"
