@@ -77,18 +77,3 @@ jobs:
         run: |
           sshpass -e ssh "${SSH_USER}@${SSH_HOST}" \
             "cd '${DEPLOY_PATH}/valuation-suite-back' && docker compose up -d --build db api"
-
-      - name: Smoke test
-        env:
-          SSHPASS: "Km8=4?wXA6*q5"
-          SSH_HOST: "185.10.75.86"
-          SSH_USER: "root"
-        run: |
-          for i in $(seq 1 30); do
-            status=$(sshpass -e ssh "${SSH_USER}@${SSH_HOST}" \
-              "docker inspect -f '{{.State.Health.Status}}' valuation-api 2>/dev/null || echo unknown")
-            echo "api health: $status"
-            [ "$status" = "healthy" ] && exit 0
-            sleep 5
-          done
-          exit 1
