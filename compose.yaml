@@ -44,12 +44,6 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       # EF migrations are applied automatically at startup (SQL Server path).
       ConnectionStrings__AssessmentDb: "Server=db,1433;Database=ValuationSuite;User Id=sa;Password=Iu%7D%3A-%2Bw6eP%5EOY*qhgFtpwRAF;TrustServerCertificate=True;MultipleActiveResultSets=true;"
-      # Jwt / Zarinpal / AdminBootstrap come from appsettings.json.
-    dns:
-      - 178.22.122.101
-      - 185.51.200.1
-      - 8.8.8.8
-      - 8.8.4.4
     ports:
       - "9090:8080"
     depends_on:
