@@ -28,10 +28,7 @@ COPY --from=build /app/publish .
 
 # Non-root runtime user. curl is needed by the HEALTHCHECK below
 # (not present in the aspnet base image).
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/* \
-    && groupadd --system --gid 1001 appgroup \
+RUN  groupadd --system --gid 1001 appgroup \
     && useradd --system --uid 1001 --gid 1001 appuser \
     && chown -R appuser:appgroup /app
 
@@ -43,8 +40,5 @@ ENV ASPNETCORE_URLS=http://+:8080
 ENV ASPNETCORE_ENVIRONMENT=Production
 ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
 
-
-HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=5 \
-    CMD curl -f http://127.0.0.1:8080/health || exit 1
 
 ENTRYPOINT ["dotnet", "Web.dll"]
