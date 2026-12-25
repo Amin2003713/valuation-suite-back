@@ -50,11 +50,6 @@ services:
       - 185.51.200.1
       - 8.8.8.8
       - 8.8.4.4
-
-      dns_opt:
-        - timeout:2
-        - attempts:3
-    
     ports:
       - "9090:8080"
     depends_on:
