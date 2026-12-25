@@ -11,14 +11,14 @@ COPY Infrastructure/Persistance/Persistence.csproj           Infrastructure/Pers
 COPY Infrastructure/RequestHandlers/RequestHandlers.csproj   Infrastructure/RequestHandlers/
 COPY Web/ApiFramework/ApiFramework.csproj                    Web/ApiFramework/
 COPY Web/Api/Web.csproj                                      Web/Api/
+COPY nuget.config ./
 
 
 
-
-RUN dotnet restore  valuation-suite.sln 
+RUN dotnet restore  valuation-suite.sln  --configfile nuget.config 
 
 COPY . .
-RUN dotnet publish Web/Api/Web.csproj -c $BUILD_CONFIGURATION -o /app/publish --no-restore
+RUN dotnet publish Web/Api/Web.csproj -c $BUILD_CONFIGURATION -o /app/publish --no-restore  --configfile nuget.config 
 
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
