@@ -111,4 +111,29 @@ public class ContentController(IMediator mediator) : ControllerBase
     [Authorize(Policy = "perm:content.manage")]
     public async Task<IActionResult> DeleteBlogPost(Guid id, CancellationToken ct)
         => await mediator.Send(new Handlers.DeleteBlogPostCommand(id), ct) ? NoContent() : NotFound();
+
+    // ─── Static footer pages ─────────────────────────────────────────────────
+
+    /// <summary>One footer page (about, contact, privacy-policy, terms, cookie-policy).</summary>
+    [HttpGet("pages/{slug}")]
+    [AllowAnonymous]
+    public async Task<IActionResult> PublicPage(string slug, CancellationToken ct)
+    {
+        var page = await mediator.Send(new Handlers.GetPublicStaticPageQuery(slug), ct);
+        return page is null ? NotFound() : Ok(page);
+    }
+
+    [HttpGet("admin/pages")]
+    [Authorize(Policy = "perm:content.manage")]
+    public async Task<IActionResult> AdminPages(CancellationToken ct)
+        => Ok(await mediator.Send(new Handlers.GetAdminStaticPagesQuery(), ct));
+
+    [HttpPut("admin/pages/{id:guid}")]
+    [Authorize(Policy = "perm:content.manage")]
+    public async Task<IActionResult> UpdateStaticPage(
+        Guid id, [FromBody] Handlers.UpsertStaticPageRequest request, CancellationToken ct)
+    {
+        var updated = await mediator.Send(new Handlers.UpdateStaticPageCommand(id, request), ct);
+        return updated is null ? NotFound() : Ok(new { id = updated });
+    }
 }

@@ -26,6 +26,27 @@ public class AdminController(
     public async Task<IActionResult> Dashboard(CancellationToken ct)
         => Ok(await mediator.Send(new GetAdminDashboardQuery(), ct));
 
+    /// <summary>Server error metric — latest Error/Critical log messages only (no success logs).</summary>
+    [HttpGet("metrics/errors")]
+    [Authorize(Policy = "perm:dashboard.view")]
+    public IActionResult ErrorMetrics(
+        [FromServices] Web.Api.Services.ErrorLogStore store,
+        [FromQuery] int take = 100)
+    {
+        var errors = store.Snapshot()
+            .Take(Math.Clamp(take, 1, Web.Api.Services.ErrorLogStore.Capacity))
+            .Select(e => new
+            {
+                at = e.At,
+                level = e.Level,
+                category = e.Category,
+                message = e.Message,
+                exception = e.ExceptionMessage,
+            })
+            .ToList();
+        return Ok(new { count = errors.Count, errors });
+    }
+
     /// <summary>Paged, searchable customer list (users + companies).</summary>
     [HttpGet("customers")]
     [Authorize(Policy = "perm:customers.read")]

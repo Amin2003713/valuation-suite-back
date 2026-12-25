@@ -19,13 +19,14 @@ namespace Web.Api.Handlers;
 // ─── Blog body HTML ─────────────────────────────────────────────────────────
 
 /// <summary>
-///     Allowlist sanitizer for post bodies written by the admin rich-text
-///     editor: formatting, lists, links, images and simple tables only — no
+///     Allowlist sanitizer for HTML written by the admin rich-text editor
+///     (blog posts and static footer pages): formatting, lists, links, images
+///     and simple tables only — no
 ///     scripts, event handlers, inline styles or data: URLs. Bodies saved before
 ///     the HTML editor (plain text + "## " headings) contain no tags and pass
 ///     through untouched for the legacy renderer.
 /// </summary>
-internal static class BlogBody
+internal static class SiteHtml
 {
     private static readonly Regex HtmlTag = new("<[a-z!/][^>]*>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
@@ -98,6 +99,13 @@ public sealed record UpsertBlogRequest(
 
 public sealed record BlogPublishResult(Guid Id, string Status, DateTime? PublishedAt);
 
+public sealed record StaticPageDto(
+    Guid Id, string Slug, string TitleFa, string TitleEn,
+    string BodyFa, string BodyEn, int SortOrder, bool IsActive);
+
+public sealed record UpsertStaticPageRequest(
+    string? TitleFa, string? TitleEn, string? BodyFa, string? BodyEn, int SortOrder);
+
 // ─── Requests ───────────────────────────────────────────────────────────────
 
 public sealed record GetFooterLinksQuery : IRequest<List<FooterLinkDto>>;
@@ -114,6 +122,10 @@ public sealed record CreateBlogPostCommand(UpsertBlogRequest Request) : IRequest
 public sealed record UpdateBlogPostCommand(Guid Id, UpsertBlogRequest Request) : IRequest<Guid?>;
 public sealed record PublishBlogPostCommand(Guid Id, bool Publish, DateTime? At) : IRequest<BlogPublishResult?>;
 public sealed record DeleteBlogPostCommand(Guid Id) : IRequest<bool>;
+
+public sealed record GetPublicStaticPageQuery(string Slug) : IRequest<StaticPageDto?>;
+public sealed record GetAdminStaticPagesQuery : IRequest<List<StaticPageDto>>;
+public sealed record UpdateStaticPageCommand(Guid Id, UpsertStaticPageRequest Request) : IRequest<Guid?>;
 
 // ─── Shared rules ───────────────────────────────────────────────────────────
 
@@ -158,8 +170,8 @@ internal static class ContentRules
         var titleEn = request.TitleEn?.Trim() ?? "";
         var summaryFa = request.SummaryFa?.Trim() ?? "";
         var summaryEn = request.SummaryEn?.Trim() ?? "";
-        var bodyFa = BlogBody.Sanitize(request.BodyFa?.Trim() ?? "");
-        var bodyEn = BlogBody.Sanitize(request.BodyEn?.Trim() ?? "");
+        var bodyFa = SiteHtml.Sanitize(request.BodyFa?.Trim() ?? "");
+        var bodyEn = SiteHtml.Sanitize(request.BodyEn?.Trim() ?? "");
 
         if (!Regex.IsMatch(slug, "^[a-z0-9]+(?:-[a-z0-9]+)*$") || slug.Length > 120)
             return "نامک (slug) فقط حروف انگلیسی کوچک، عدد و خط تیره.";
@@ -340,8 +352,8 @@ public sealed class CreateBlogPostHandler(
             TitleEn = req.TitleEn!.Trim(),
             SummaryFa = req.SummaryFa?.Trim() ?? "",
             SummaryEn = req.SummaryEn?.Trim() ?? "",
-            BodyFa = BlogBody.Sanitize(req.BodyFa?.Trim() ?? ""),
-            BodyEn = BlogBody.Sanitize(req.BodyEn?.Trim() ?? ""),
+            BodyFa = SiteHtml.Sanitize(req.BodyFa?.Trim() ?? ""),
+            BodyEn = SiteHtml.Sanitize(req.BodyEn?.Trim() ?? ""),
             PublishedAt = ContentRules.ClampedPublishedAt(req.PublishedAt),
         };
 
@@ -373,8 +385,8 @@ public sealed class UpdateBlogPostHandler(
         entity.TitleEn = req.TitleEn!.Trim();
         entity.SummaryFa = req.SummaryFa?.Trim() ?? "";
         entity.SummaryEn = req.SummaryEn?.Trim() ?? "";
-        entity.BodyFa = BlogBody.Sanitize(req.BodyFa?.Trim() ?? "");
-        entity.BodyEn = BlogBody.Sanitize(req.BodyEn?.Trim() ?? "");
+        entity.BodyFa = SiteHtml.Sanitize(req.BodyFa?.Trim() ?? "");
+        entity.BodyEn = SiteHtml.Sanitize(req.BodyEn?.Trim() ?? "");
         entity.PublishedAt = ContentRules.ClampedPublishedAt(req.PublishedAt);
 
         await posts.SaveChangesAsync(ct);
@@ -420,5 +432,58 @@ public sealed class DeleteBlogPostHandler(ICommandRepository<BlogPost> posts)
         posts.Delete(entity); // soft delete
         await posts.SaveChangesAsync(ct);
         return true;
+    }
+}
+
+// ─── Static footer pages ────────────────────────────────────────────────────
+
+internal static class StaticPageMap
+{
+    public static StaticPageDto ToDto(StaticPage p) =>
+        new(p.Id, p.Slug, p.TitleFa, p.TitleEn, p.BodyFa, p.BodyEn, p.SortOrder, p.IsActive);
+}
+
+public sealed class GetPublicStaticPageHandler(IQueryRepository<StaticPage> pages)
+    : IRequestHandler<GetPublicStaticPageQuery, StaticPageDto?>
+{
+    public async Task<StaticPageDto?> Handle(GetPublicStaticPageQuery request, CancellationToken ct)
+    {
+        var page = await pages.TableNoTracking.FirstOrDefaultAsync(p => p.Slug == request.Slug, ct);
+        return page is null ? null : StaticPageMap.ToDto(page);
+    }
+}
+
+public sealed class GetAdminStaticPagesHandler(IQueryRepository<StaticPage> pages)
+    : IRequestHandler<GetAdminStaticPagesQuery, List<StaticPageDto>>
+{
+    public async Task<List<StaticPageDto>> Handle(GetAdminStaticPagesQuery request, CancellationToken ct)
+    {
+        var rows = await pages.TableNoTracking.OrderBy(p => p.SortOrder).ThenBy(p => p.Slug).ToListAsync(ct);
+        return rows.Select(StaticPageMap.ToDto).ToList();
+    }
+}
+
+public sealed class UpdateStaticPageHandler(ICommandRepository<StaticPage> pages)
+    : IRequestHandler<UpdateStaticPageCommand, Guid?>
+{
+    public async Task<Guid?> Handle(UpdateStaticPageCommand request, CancellationToken ct)
+    {
+        var entity = await pages.Table.FirstOrDefaultAsync(p => p.Id == request.Id, ct);
+        if (entity is null) return null;
+
+        var req = request.Request;
+        var titleFa = req.TitleFa?.Trim() ?? "";
+        var titleEn = req.TitleEn?.Trim() ?? "";
+        if (titleFa.Length is < 1 or > 200 || titleEn.Length > 200)
+            throw new ValuationException("عنوان صفحه را (حداکثر ۲۰۰ نویسه) وارد کنید.");
+
+        entity.TitleFa = titleFa;
+        entity.TitleEn = titleEn;
+        entity.BodyFa = SiteHtml.Sanitize(req.BodyFa?.Trim() ?? "");
+        entity.BodyEn = SiteHtml.Sanitize(req.BodyEn?.Trim() ?? "");
+        entity.SortOrder = req.SortOrder;
+
+        await pages.SaveChangesAsync(ct);
+        return entity.Id;
     }
 }

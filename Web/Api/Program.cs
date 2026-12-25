@@ -24,6 +24,12 @@ public class Program
 
         builder.Services.AddWebApi(builder.Configuration);
 
+        // Admin error metric: keep the latest Error/Critical log entries in memory
+        // (no success logs) and expose them through GET /api/admin/metrics/errors.
+        var errorLogStore = new Web.Api.Services.ErrorLogStore();
+        builder.Services.AddSingleton(errorLogStore);
+        builder.Logging.AddProvider(new Web.Api.Services.ErrorLogLoggerProvider(errorLogStore));
+
         builder.Services.AddSwaggerGen(c =>
         {
             c.SwaggerDoc("v1",
@@ -247,6 +253,11 @@ public class Program
 
                 await SeedStepAsync("tool-questions", () =>
                     Application.Tools.Seeding.ToolQuestionsSeeder.SeedAsync(
+                        scope.ServiceProvider.GetRequiredService<Application.Tools.Seeding.IToolFormsDbContext>(),
+                        logger));
+
+                await SeedStepAsync("static-pages", () =>
+                    Application.Content.StaticPagesSeeder.SeedAsync(
                         scope.ServiceProvider.GetRequiredService<Application.Tools.Seeding.IToolFormsDbContext>(),
                         logger));
 
