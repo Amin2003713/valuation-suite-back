@@ -35,7 +35,8 @@ public sealed class PaymentSettingsProvider(
             ? new PaymentSettingsSnapshot(
                 d.MerchantId, d.Sandbox, d.DefaultAmountToman, d.ProPlanDurationDays, d.FrontendRedirectUrl)
             : new PaymentSettingsSnapshot(
-                row.MerchantId, row.Sandbox, row.ProMonthlyPriceToman, row.ProPlanDurationDays, row.FrontendRedirectUrl);
+                row.MerchantId, row.Sandbox, row.ProMonthlyPriceToman, row.ProPlanDurationDays,
+                row.FrontendRedirectUrl, row.PromoMode, row.PromoStartsAt, row.PromoEndsAt);
 
         cache.Set(PaymentSettingsCache.Key, snapshot, CacheTtl);
         return snapshot;

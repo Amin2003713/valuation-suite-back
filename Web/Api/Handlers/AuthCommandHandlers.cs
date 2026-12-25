@@ -1,10 +1,13 @@
+using Application.Email;
 using Application.Interfaces.Base;
+using Application.Payments;
 using Application.Security;
 using Common.Exceptions;
 using Domain.Companies;
 using Domain.Users;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
 using System.Text.RegularExpressions;
 using Web.Api.Dto;
 using Web.Api.Services;
@@ -37,7 +40,10 @@ public sealed record GetCurrentUserQuery(Guid UserId) : IRequest<UserDto>;
 public sealed partial class RegisterUserCommandHandler(
     UserManager<ApplicationUser> userManager,
     TokenService tokenService,
-    ICommandRepository<Company> companyCommands)
+    ICommandRepository<Company> companyCommands,
+    IPaymentSettingsProvider paymentSettings,
+    IEmailSender emailSender,
+    IOptions<EmailOptions> emailOptions)
     : IRequestHandler<RegisterUserCommand, AuthResponse>
 {
     [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")]
@@ -71,12 +77,19 @@ public sealed partial class RegisterUserCommandHandler(
         if (await userManager.FindByEmailAsync(email) is not null)
             throw new ConflictException("این ایمیل قبلاً ثبت شده است");
 
+        /* Free-usage period: new accounts created during the window get Pro
+         * until the end of the window. */
+        var settings = await paymentSettings.GetAsync(ct);
+        var now = DateTime.UtcNow;
+        var promoPro = settings.IsNewUserProActive(now);
+
         var user = new ApplicationUser
         {
             UserName = email,
             Email = email,
             DisplayName = name,
-            Plan = Plan.Free,
+            Plan = promoPro ? Plan.Pro : Plan.Free,
+            PlanExpiresAt = promoPro ? settings.PromoEndsAt : null,
             UseCase = string.IsNullOrWhiteSpace(request.UseCase) ? null : request.UseCase.Trim(),
         };
 
@@ -98,6 +111,11 @@ public sealed partial class RegisterUserCommandHandler(
 
         var roles = await userManager.GetRolesAsync(user);
         var (token, expiresAt) = tokenService.CreateToken(user, roles);
+
+        // Welcome email (failure never blocks registration).
+        var appUrl = (emailOptions.Value.AppUrl ?? "http://localhost:3000").TrimEnd('/');
+        var (subject, html, text) = EmailTemplates.Welcome(user.DisplayName, appUrl, promoPro);
+        await emailSender.SendAsync(new EmailMessage(user.Email ?? email, subject, html, text), ct);
 
         return Build(user, roles, token, expiresAt, company);
     }

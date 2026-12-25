@@ -30,6 +30,28 @@ public class AuthController(IMediator mediator) : ControllerBase
     public async Task<ActionResult<AuthResponse>> Login([FromBody] LoginRequest request, CancellationToken ct)
         => Ok(await mediator.Send(new LoginUserCommand(request.Email, request.Password), ct));
 
+    public record ForgotPasswordRequest(string? Email);
+
+    /// <summary>Sends a 6-digit reset code to the account email via Resend.</summary>
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request, CancellationToken ct)
+    {
+        await mediator.Send(new ForgotPasswordCommand(request.Email), ct);
+        return Ok(new { sent = true });
+    }
+
+    public record ResetPasswordRequest(string? Email, string? Code, string? NewPassword);
+
+    /// <summary>Verifies the emailed code and sets the new password.</summary>
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request, CancellationToken ct)
+    {
+        await mediator.Send(new ResetPasswordCommand(request.Email, request.Code, request.NewPassword), ct);
+        return Ok(new { reset = true });
+    }
+
     [HttpGet("me")]
     [Authorize]
     public async Task<ActionResult<UserDto>> Me(CancellationToken ct)

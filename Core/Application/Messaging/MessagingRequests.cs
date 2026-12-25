@@ -18,3 +18,8 @@ public sealed record SubscribeNewsletterCommand(
     string? Email,
     bool Consent,
     string? Source = null) : IRequest<bool>;
+
+/// <summary>Admin broadcast to every active newsletter subscriber (via Resend).</summary>
+public sealed record SendNewsletterBroadcastCommand(string? Subject, string? Body) : IRequest<NewsletterBroadcastResult>;
+
+public sealed record NewsletterBroadcastResult(int Total, int Sent, int Failed);

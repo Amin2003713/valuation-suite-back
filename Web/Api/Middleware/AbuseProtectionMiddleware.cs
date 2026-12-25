@@ -38,6 +38,8 @@ public sealed partial class AbuseProtectionMiddleware(
     [
         ("/api/auth/login", 10, TimeSpan.FromMinutes(5)),
         ("/api/auth/register", 5, TimeSpan.FromHours(1)),
+        ("/api/auth/forgot-password", 5, TimeSpan.FromMinutes(15)),
+        ("/api/auth/reset-password", 10, TimeSpan.FromMinutes(15)),
         ("/api/messaging/contact", 5, TimeSpan.FromHours(1)),
         ("/api/messaging/newsletter", 10, TimeSpan.FromHours(1)),
         ("/api/adviser/ask", 40, TimeSpan.FromMinutes(10)),

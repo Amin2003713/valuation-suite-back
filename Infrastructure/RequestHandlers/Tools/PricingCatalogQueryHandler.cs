@@ -18,7 +18,8 @@ public sealed class GetPricingCatalogQueryHandler(
     IQueryRepository<UserToolAccess> grants,
     IQueryRepository<AccessPackage> packages,
     IEntitlementService entitlements,
-    ICurrentUserAccessor currentUser)
+    ICurrentUserAccessor currentUser,
+    Application.Payments.IPaymentSettingsProvider paymentSettings)
     : IRequestHandler<GetPricingCatalogQuery, PricingCatalogResponse>
 {
     public async Task<PricingCatalogResponse> Handle(GetPricingCatalogQuery request, CancellationToken ct)
@@ -30,7 +31,15 @@ public sealed class GetPricingCatalogQueryHandler(
             .OrderBy(t => t.SortOrder)
             .ToListAsync(ct);
 
+        /* Deactivated tools and the staff-only valuation family stay off the
+         * customer pricing catalog. */
+        if (!currentUser.IsStaff)
+            tools = tools.Where(t => t.IsPublished && !t.IsHiddenForUsers()).ToList();
+
         var now = DateTime.UtcNow;
+        var promo = await paymentSettings.GetAsync(ct);
+        var promoActive = promo.IsPromoActive(now);
+        var allFree = promo.IsAllFreeActive(now);
         var myGrants = userId == Guid.Empty
             ? new List<UserToolAccess>()
             : await grants.TableNoTracking
@@ -40,8 +49,8 @@ public sealed class GetPricingCatalogQueryHandler(
         var toolRows = tools.Select(t => new ToolPriceRow(
             t.ToolCode, t.Route, t.Title, t.Description, t.Kind.ToString(),
             t.AdvancedPriceToman, t.AdvicePriceToman,
-            AdvancedUnlocked: isProUser || myGrants.Any(g => g.ToolCode == t.ToolCode),
-            FreeAdvanced: t.AdvancedPriceToman == 0)).ToList();
+            AdvancedUnlocked: isProUser || allFree || myGrants.Any(g => g.ToolCode == t.ToolCode),
+            FreeAdvanced: allFree || t.AdvancedPriceToman == 0)).ToList();
 
         var packageRows = await packages.TableNoTracking
             .Where(p => p.IsActive)
@@ -62,6 +71,8 @@ public sealed class GetPricingCatalogQueryHandler(
             })
             .ToList();
 
-        return new PricingCatalogResponse(toolRows, packageRows, myAccesses);
+        return new PricingCatalogResponse(
+            toolRows, packageRows, myAccesses,
+            promoActive, promoActive ? promo.PromoMode : null, promoActive ? promo.PromoEndsAt : null);
     }
 }

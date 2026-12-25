@@ -54,6 +54,7 @@ public static class ToolRunnerRegistration
         services.AddSingleton<IToolRunner, OrganizationalAmbidexterityRunner>();
         services.AddSingleton<IToolRunner, HumanCapitalAssessmentRunner>();
         services.AddSingleton<IToolRunner, StartupAssessmentRunner>();
+        services.AddSingleton<IToolRunner, WorkplaceToxicityRunner>();
 
         services.AddSingleton<IToolRunnerResolver, ToolRunnerResolver>();
         return services;

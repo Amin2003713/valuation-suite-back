@@ -67,7 +67,8 @@ public sealed record AdminPaymentListResponse(
     int Page, int PageSize, int TotalCount, List<AdminPaymentRow> Items);
 
 public sealed record AdminToolRow(
-    string ToolCode, string Title, string Kind, long Uses, long DistinctUsers);
+    string ToolCode, string Title, string Kind, long Uses, long DistinctUsers,
+    string Category = "assessment", bool IsActive = true);
 
 /// <summary>One tool's monetization prices for the admin pricing builder.</summary>
 public sealed record AdminToolPriceRow(

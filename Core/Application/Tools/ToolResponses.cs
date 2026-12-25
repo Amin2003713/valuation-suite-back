@@ -9,7 +9,9 @@ public record ToolFormSummary(
     string Route,
     long AdvancedPriceToman,
     long AdvicePriceToman,
-    string Lang);
+    string Lang,
+    string Category = "assessment",
+    bool IsActive = true);
 
 public record ToolFormResponse(
     string ToolCode,

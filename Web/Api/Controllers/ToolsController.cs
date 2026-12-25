@@ -34,23 +34,24 @@ public class ToolsController(
     private string CacheKey(string suffix) =>
         $"tools:{suffix}:{Request.Query["lang"]}:{Request.Headers.AcceptLanguage}";
 
-    /// <summary>List of registered tools (for building menus).</summary>
+    /// <summary>
+    ///     List of registered tools (for building menus). Staff receive every
+    ///     tool including hidden valuation tools and inactive ones; public
+    ///     callers get only active, public tools (see GetToolFormsQueryHandler).
+    /// </summary>
     [HttpGet]
     [AllowAnonymous]
     public async Task<IActionResult> List(CancellationToken ct)
     {
-        // Public, changes only when staff edit tool metadata: let the browser,
-        // any CDN and the process itself hold it instead of refetching.
-        Response.Headers.CacheControl = "public, max-age=300";
-        Response.Headers.Vary = "Accept-Language";
+        /* The list depends on the caller's staff role, so never serve a cached
+         * public payload to staff or let a shared cache mix both audiences. */
+        var includeHidden = currentUser.IsStaff;
+        Response.Headers.CacheControl = includeHidden ? "private, no-store" : "public, max-age=300";
+        Response.Headers.Vary = "Accept-Language, Authorization";
 
-        var key = CacheKey("list");
-        if (!cache.TryGetValue(key, out var payload))
-        {
-            payload = await mediator.Send(new GetToolFormsQuery(), ct);
-            cache.Set(key, payload, PublicCacheTtl);
-        }
-
+        /* Read live (no in-process cache): admin active/category edits must show
+         * on the next catalog fetch, and the list query is tiny. */
+        var payload = await mediator.Send(new GetToolFormsQuery { IncludeHidden = includeHidden }, ct);
         return Ok(payload);
     }
 

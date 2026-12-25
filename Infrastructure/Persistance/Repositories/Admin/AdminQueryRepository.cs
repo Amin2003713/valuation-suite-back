@@ -406,7 +406,7 @@ public class AdminQueryRepository(ReadOnlyDbContext dbContext) : IAdminQueryRepo
     {
         var forms = await Db.Set<ToolForm>().AsNoTracking()
             .OrderBy(t => t.SortOrder)
-            .Select(t => new { t.ToolCode, t.Title, t.Kind })
+            .Select(t => new { t.ToolCode, t.Title, t.Kind, t.Category, t.IsPublished })
             .ToListAsync(ct);
 
         var uses = await ToolSubmissionQuery.All(Db)
@@ -426,7 +426,8 @@ public class AdminQueryRepository(ReadOnlyDbContext dbContext) : IAdminQueryRepo
             .Select(f => new AdminToolRow(
                 f.ToolCode, f.Title, f.Kind.ToString(),
                 usesMap.GetValueOrDefault(f.ToolCode),
-                usersMap.GetValueOrDefault(f.ToolCode)))
+                usersMap.GetValueOrDefault(f.ToolCode),
+                f.Category, f.IsPublished))
             .ToList();
     }
 

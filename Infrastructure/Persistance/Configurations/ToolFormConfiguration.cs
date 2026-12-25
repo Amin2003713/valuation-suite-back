@@ -15,6 +15,8 @@ public class ToolFormConfiguration : IEntityTypeConfiguration<ToolForm>
         builder.Property(t => t.Kind).HasConversion<int>();
         builder.Property(t => t.SchemaJson).IsRequired();
         builder.Property(t => t.Route).HasMaxLength(100);
+        builder.Property(t => t.Category).IsRequired().HasMaxLength(40).HasDefaultValue(ToolCategories.Assessment);
+        builder.Property(t => t.IsPublished).HasDefaultValue(true);
     }
 }
 

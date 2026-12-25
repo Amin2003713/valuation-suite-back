@@ -60,3 +60,5 @@ public sealed class MaturityAssessmentSubmission : ToolSubmissionBase;
 public sealed class OrganizationalAmbidexteritySubmission : ToolSubmissionBase;
 
 public sealed class HumanCapitalAssessmentSubmission : ToolSubmissionBase;
+
+public sealed class WorkplaceToxicitySubmission : ToolSubmissionBase;

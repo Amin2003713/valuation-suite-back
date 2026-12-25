@@ -163,6 +163,15 @@ public static class AdminToolContentHandlers
             if (request.Description is not null)
                 tool.Description = request.Description.Trim() is { Length: > 0 } d ? d : null;
 
+            if (request.Category is not null)
+            {
+                if (!Domain.Tools.ToolCategories.IsKnown(request.Category))
+                    throw ValuationException.BadRequest("دسته‌بندی ابزار معتبر نیست.");
+                tool.Category = Domain.Tools.ToolCategories.Normalize(request.Category);
+            }
+            if (request.IsActive is { } isActive)
+                tool.IsPublished = isActive;
+
             if (request.TitleEn is not null || request.DescriptionEn is not null)
             {
                 var info = await localizations.FindAsync(
@@ -181,7 +190,8 @@ public static class AdminToolContentHandlers
                 .CountAsync(ct);
 
             return new AdminToolRow(tool.ToolCode, tool.Title,
-                tool.Kind == ToolKind.Assessment ? "Assessment" : "Calculator", uses, 0);
+                tool.Kind == ToolKind.Assessment ? "Assessment" : "Calculator", uses, 0,
+                tool.Category, tool.IsPublished);
         }
     }
 

@@ -90,6 +90,11 @@ public sealed class GetToolFormsQueryHandler(
             .OrderBy(t => t.SortOrder)
             .ToListAsync(ct);
 
+        /* Non-staff callers only see active, public tools. The valuation family
+         * (and any deactivated tool) is staff-only. */
+        if (!request.IncludeHidden)
+            rows = rows.Where(t => t.IsPublished && !t.IsHiddenForUsers()).ToList();
+
         /* One extra query for every tool-level localization row of the served
          * language (QuestionId == "" — the tool info row of each tool's table). */
         var infoByTool = (await localizations.All
@@ -107,7 +112,7 @@ public sealed class GetToolFormsQueryHandler(
                 info?.Description ?? t.Description,
                 t.Kind.ToString(), t.SortOrder,
                 t.Route, t.AdvancedPriceToman, t.AdvicePriceToman,
-                lang);
+                lang, t.Category, t.IsPublished);
         })
         .ToList();
     }

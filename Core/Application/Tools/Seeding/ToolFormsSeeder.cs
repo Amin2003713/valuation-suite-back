@@ -29,6 +29,16 @@ public static class ToolFormsSeeder
     /// <summary>Tool codes that are no longer part of the product.</summary>
     private static readonly string[] RetiredToolCodes = ["KNOWHOW"];
 
+    /// <summary>Tool codes seeded in the valuation family (staff-only by default).</summary>
+    public static readonly HashSet<string> ValuationCodes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "STARTUP-VAL", "KNOWHOW-PRO", "INTANGIBLE", "BRAND-VAL", "TRADEMARK-VAL",
+        "PATENT-VAL", "PHARMA-IP", "IPSCORE", "PVI", "RNPV", "SOFT-VAL", "BINOMIAL",
+    };
+
+    public static string CategoryFor(string code) =>
+        ValuationCodes.Contains(code) ? ToolCategories.Valuation : ToolCategories.Assessment;
+
     public static async Task SeedAsync(IToolFormsDbContext db, ILogger logger, CancellationToken ct = default)
     {
         var existingRows = await db.Set<ToolForm>().ToListAsync(ct);
@@ -40,7 +50,8 @@ public static class ToolFormsSeeder
         {
             var (advanced, advice, route) = Pricing.For(d.Code);
             db.Set<ToolForm>().Add(ToolForm.Create(d.Code, d.Title, d.Description, d.Kind, d.Schema, d.Sort,
-                advancedPriceToman: advanced, route: route, advicePriceToman: advice));
+                advancedPriceToman: advanced, route: route, advicePriceToman: advice,
+                category: CategoryFor(d.Code)));
         }
 
         /* Tools retired from the product: the catalog row is removed on startup so
@@ -119,7 +130,8 @@ public static class ToolFormsSeeder
         ["MATURITY"] = ("Organisation Maturity Assessment", "10 domains / 60 indicators with evidence weighting and critical gates"),
         ["STARTUP-ASSESS"] = ("Startup Assessment", "Multi-criteria startup assessment: 10 axes / 60 criteria with stages, critical-risk flags and evidence quality"),
         ["AMBIDEXTERITY"] = ("Organizational Ambidexterity Diagnostic", "5 sections / 15 questions: balance between exploitation and exploration"),
-        ["HCA"] = ("HERDOK HCA — Human Capital Assessment & Intelligence", "9 dimensions / 45 subcriteria / 90 Yes-No questions + 18-item QuickCheck"),
+        ["HCA"] = ("HERDOK HCA - Human Capital Assessment & Intelligence", "9 dimensions / 45 subcriteria / 90 Yes-No questions + 18-item QuickCheck"),
+        ["TOXICITY"] = ("Workplace Toxicity Risk Assessment", "6 risk domains / 30 research-informed items + separate outcome indicators and exposure screen (not yet validated)"),
     };
 
     /// <summary>
@@ -160,6 +172,7 @@ public static class ToolFormsSeeder
             ["STARTUP-ASSESS"] = (0, 150_000, "startup-assessment"),
             ["AMBIDEXTERITY"] = (0, 150_000, "organizational-ambidexterity"),
             ["HCA"] = (0, 150_000, "human-capital-assessment"),
+            ["TOXICITY"] = (0, 150_000, "workplace-toxicity-assessment"),
         };
 
         public static (long Advanced, long Advice, string Route) For(string code) =>
@@ -361,6 +374,20 @@ public static class ToolFormsSeeder
 
         ("HCA", "HERDOK HCA — ارزیابی سرمایه انسانی", "۹ بُعد، ۴۵ زیرمعیار، ۹۰ سؤال بله/خیر، QuickCheck ۱۸ سؤالی، ماتریس تطبیق استانداردها و پیشنهادهای هوشمند", ToolKind.Assessment,
             Json(new { dimensions = 9, subcriteria = 45, questions = 90, quickCheck = 18, scale = 5 }), 28),
+
+        ("TOXICITY", "ارزیابی ریسک سمی‌بودن محیط کار", "پروفایل ریسک ۶ حوزه‌ای با ۳۰ گویه مستقل، شاخص‌های پیامد جداگانه و غربال تجربه رفتارهای منفی (پژوهش‌محور، اعتبارسنجی‌نشده)", ToolKind.Assessment,
+            Json(new
+            {
+                domains = 6,
+                itemsPerDomain = 5,
+                items = 30,
+                scale = 5,
+                minItemsPerDomain = 4,
+                outcomes = 4,
+                exposureActs = 5,
+                configVersion = "toxicity-v0.1",
+                claimStage = "research-informed",
+            }), 29),
 
         ("STARTUP-ASSESS", "ارزیابی استارتاپ", "مدل ارزیابی چندمعیاره: ۱۰ محور، ۶۰ معیار با مرحله‌بندی، ریسک بحرانی و کیفیت شاهد", ToolKind.Assessment,
             Json(new

@@ -143,6 +143,14 @@ public class MessagingController(
         return Ok(new { total, page, pageSize, items });
     }
 
+    public record BroadcastRequest(string? Subject, string? Body);
+
+    /// <summary>Send a newsletter email to every active subscriber via Resend.</summary>
+    [HttpPost("admin/newsletter/send")]
+    [Authorize(Policy = "perm:messaging.manage")]
+    public async Task<IActionResult> SendNewsletter([FromBody] BroadcastRequest request, CancellationToken ct)
+        => Ok(await mediator.Send(new SendNewsletterBroadcastCommand(request.Subject, request.Body), ct));
+
     /// <summary>Unsubscribe an address (soft delete — history is kept).</summary>
     [HttpDelete("admin/newsletter/{id:guid}")]
     [Authorize(Policy = "perm:messaging.manage")]

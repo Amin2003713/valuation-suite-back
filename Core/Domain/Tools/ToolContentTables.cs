@@ -156,6 +156,8 @@ public sealed class OrganizationalAmbidexterityQuestion : ToolQuestionBase;
 
 public sealed class HumanCapitalAssessmentQuestion : ToolQuestionBase;
 
+public sealed class WorkplaceToxicityQuestion : ToolQuestionBase;
+
 public sealed class IdeaAssessmentLocalization : ToolLocalizationBase;
 public sealed class InnovationReadinessLocalization : ToolLocalizationBase;
 public sealed class IpAuditLocalization : ToolLocalizationBase;
@@ -183,3 +185,5 @@ public sealed class StartupAssessmentLocalization : ToolLocalizationBase;
 public sealed class OrganizationalAmbidexterityLocalization : ToolLocalizationBase;
 
 public sealed class HumanCapitalAssessmentLocalization : ToolLocalizationBase;
+
+public sealed class WorkplaceToxicityLocalization : ToolLocalizationBase;

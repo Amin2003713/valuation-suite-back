@@ -148,10 +148,14 @@ public sealed record UpdateAdminToolQuestionCommand(
     string? HelpText, string? HelpTextEn,
     List<QuestionOptionRow>? Options, List<QuestionOptionRow>? OptionsEn) : IRequest<AdminQuestionRow>;
 
-/// <summary>Updates tool-level fields in both languages (fa base + en localization).</summary>
+/// <summary>
+///     Updates tool-level fields in both languages (fa base + en localization)
+///     plus visibility controls: category (valuation | assessment) and active flag.
+/// </summary>
 public sealed record UpdateAdminToolCommand(
     string ToolCode, string? Title, string? TitleEn,
-    string? Description, string? DescriptionEn) : IRequest<AdminToolRow>;
+    string? Description, string? DescriptionEn,
+    string? Category = null, bool? IsActive = null) : IRequest<AdminToolRow>;
 
 /// <summary>Admin pricing builder: set advanced/advice prices (Toman) for one tool.</summary>
 public sealed record UpdateAdminToolPricesCommand(string ToolCode, long AdvancedPriceToman, long AdvicePriceToman) : IRequest<AdminToolPriceRow>;
@@ -240,3 +244,24 @@ public sealed record UpdateAdminPaymentSettingsCommand(
     long ProMonthlyPriceToman,
     int ProPlanDurationDays,
     string FrontendRedirectUrl) : IRequest<AdminPaymentSettingsResponse>;
+
+// ════════════════════════════════════════════════════════════════════
+// Free-usage period (promo): all tools free OR new users get Pro
+// ════════════════════════════════════════════════════════════════════
+
+/// <summary>Current free-usage period settings and whether it is active now.</summary>
+public sealed record GetAdminPromoSettingsQuery : IRequest<AdminPromoSettingsResponse>;
+
+/// <summary>
+///     Saves the free-usage period. Mode: none | all-free | new-users-pro.
+///     Times are UTC; both are required when a mode is active.
+/// </summary>
+public sealed record UpdateAdminPromoSettingsCommand(
+    string Mode, DateTime? StartsAt, DateTime? EndsAt) : IRequest<AdminPromoSettingsResponse>;
+
+public sealed record AdminPromoSettingsResponse(
+    string Mode,
+    DateTime? StartsAt,
+    DateTime? EndsAt,
+    bool Active,
+    DateTime ServerNowUtc);

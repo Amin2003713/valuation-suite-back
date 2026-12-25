@@ -230,6 +230,22 @@ public class AdminController(
         int ProPlanDurationDays,
         string FrontendRedirectUrl);
 
+    /// <summary>Current free-usage period (all tools free or new users get Pro).</summary>
+    [HttpGet("promo")]
+    [Authorize(Policy = "perm:access.manage")]
+    public async Task<IActionResult> PromoSettings(CancellationToken ct)
+        => Ok(await mediator.Send(new GetAdminPromoSettingsQuery(), ct));
+
+    /// <summary>Saves the free-usage period window and mode.</summary>
+    [HttpPut("promo")]
+    [Authorize(Policy = "perm:access.manage")]
+    public async Task<IActionResult> UpdatePromoSettings(
+        [FromBody] UpdatePromoRequest request, CancellationToken ct)
+        => Ok(await mediator.Send(
+            new UpdateAdminPromoSettingsCommand(request.Mode, request.StartsAt, request.EndsAt), ct));
+
+    public sealed record UpdatePromoRequest(string Mode, DateTime? StartsAt, DateTime? EndsAt);
+
     /// <summary>
     ///     Sidebar/news badge counters (new items since the caller's last ack).
     ///     Poll ~30s from the admin shell; POST to counters/seen clears a badge.
@@ -402,12 +418,13 @@ public class AdminController(
             request.HelpText, request.HelpTextEn,
             request.Options, request.OptionsEn), ct));
 
-    /// <summary>Tool-level fields: title / description.</summary>
+    /// <summary>Tool-level fields: title, description, category and active flag.</summary>
     [HttpPut("tools/{code}")]
     [Authorize(Policy = "perm:customers.manage")]
     public async Task<IActionResult> UpdateTool(string code, [FromBody] UpdateToolRequest request, CancellationToken ct)
         => Ok(await mediator.Send(new UpdateAdminToolCommand(
-            code, request.Title, request.TitleEn, request.Description, request.DescriptionEn), ct));
+            code, request.Title, request.TitleEn, request.Description, request.DescriptionEn,
+            request.Category, request.IsActive), ct));
 
     /// <summary>Members of one company ("see members" modal).</summary>
     [HttpGet("companies/{id:guid}/members")]
@@ -423,7 +440,8 @@ public class AdminController(
         List<QuestionOptionRow>? Options, List<QuestionOptionRow>? OptionsEn);
 
     public sealed record UpdateToolRequest(
-        string? Title, string? TitleEn, string? Description, string? DescriptionEn);
+        string? Title, string? TitleEn, string? Description, string? DescriptionEn,
+        string? Category = null, bool? IsActive = null);
 
     public sealed record SetRolesRequest(List<string> Roles);
     public sealed record GrantRequest(Guid UserId, string ToolCode, int? Days);

@@ -39,6 +39,7 @@ public static class ToolRegistry
             ["MATURITY"] = new(typeof(MaturityAssessmentSubmission), typeof(MaturityAssessmentQuestion), typeof(MaturityAssessmentLocalization)),
             ["AMBIDEXTERITY"] = new(typeof(OrganizationalAmbidexteritySubmission), typeof(OrganizationalAmbidexterityQuestion), typeof(OrganizationalAmbidexterityLocalization)),
             ["HCA"] = new(typeof(HumanCapitalAssessmentSubmission), typeof(HumanCapitalAssessmentQuestion), typeof(HumanCapitalAssessmentLocalization)),
+            ["TOXICITY"] = new(typeof(WorkplaceToxicitySubmission), typeof(WorkplaceToxicityQuestion), typeof(WorkplaceToxicityLocalization)),
         };
 
     public static IEnumerable<Type> SubmissionTypes => ByToolCode.Values.Select(v => v.Submission);

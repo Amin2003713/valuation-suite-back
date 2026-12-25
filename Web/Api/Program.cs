@@ -1,6 +1,7 @@
 using System.Text;
 using ApiFramework;
 using Application;
+using Application.Email;
 using Domain.Users;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,7 @@ using Microsoft.IdentityModel.Tokens;
 using Persistence;
 using Persistence.Services;
 using RequestHandlers;
+using Resend;
 using Swashbuckle.AspNetCore.SwaggerGen;
 using Web.Api.Filters;
 using Web.Api.Services;
@@ -138,6 +140,30 @@ public class Program
         builder.Services.AddAuthorization(Application.Admin.PermissionPolicies.AddPolicies);
         // ---- Admin bootstrap (roles + first admin from appsettings) ----
         builder.Services.AddScoped<Application.Admin.AdminBootstrapper>();
+
+        // ---- Resend transactional email (welcome, reset codes, newsletter, contact) ----
+        builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.SectionName));
+        builder.Services.PostConfigure<EmailOptions>(o =>
+        {
+            // Conventional single env vars are accepted as fallbacks too.
+            if (string.IsNullOrWhiteSpace(o.ApiKey))
+                o.ApiKey = Environment.GetEnvironmentVariable("RESEND_API_KEY") ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(o.FromEmail))
+                o.FromEmail = Environment.GetEnvironmentVariable("RESEND_FROM_EMAIL") ?? "onboarding@resend.dev";
+            if (string.IsNullOrWhiteSpace(o.AppUrl))
+                o.AppUrl = "http://localhost:3000";
+        });
+        // Official Resend .NET SDK (NuGet package "Resend"). Failed sends return
+        // a failed response instead of throwing; the sender logs and returns false.
+        builder.Services.AddHttpClient<ResendClient>();
+        builder.Services.AddOptions<ResendClientOptions>()
+            .Configure<Microsoft.Extensions.Options.IOptions<EmailOptions>>((o, emailOptions) =>
+            {
+                o.ApiToken = emailOptions.Value.ApiKey;
+                o.ThrowExceptions = false;
+            });
+        builder.Services.AddTransient<IResend, ResendClient>();
+        builder.Services.AddTransient<IEmailSender, ResendEmailSender>();
 
         // ---- Zarinpal payment gateway ----
         builder.Services.Configure<ZarinpalOptions>(builder.Configuration.GetSection("Zarinpal"));

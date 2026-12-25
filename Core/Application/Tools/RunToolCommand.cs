@@ -38,6 +38,8 @@ public class GetToolFormQuery : IRequest<ToolFormResponse?>
 
 public class GetToolFormsQuery : IRequest<List<ToolFormSummary>>
 {
+    /// <summary>True for staff callers: include hidden (valuation) and inactive tools.</summary>
+    public bool IncludeHidden { get; set; }
 }
 
 public class GetToolSubmissionsQuery : IRequest<List<ToolSubmissionResponse>>

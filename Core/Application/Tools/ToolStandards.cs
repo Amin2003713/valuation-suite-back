@@ -300,6 +300,16 @@ public static class ToolStandards
                 E("Clause-by-clause ISO 30201 mapping", StandardCoverage.Missing, "The crosswalk is topical, not a formal clause map."),
                 E("Audit evidence register", StandardCoverage.Missing, "Answers are recorded, but per-question evidence is not stored."),
             ]),
+
+        new("TOXICITY", "ISO 45003:2021 — Psychological health and safety at work (independent research-informed implementation)", "2021", "https://www.iso.org/standard/64283.html",
+            ["Six-domain risk profile", "Provisional risk bands (v0.1 hypothesis)", "Separate outcome indicators", "Frequency/duration negative-act exposure screen"],
+            [
+                E("Psychosocial hazard domains", StandardCoverage.InApp, "30 independent items across leadership, psychological safety, fairness/trust, workload/control, respect/negative acts, growth/belonging."),
+                E("Outcome indicators reported separately", StandardCoverage.InApp, "Burnout, stress, turnover intention and engagement are excluded from the risk index."),
+                E("Exposure frequency and duration screen", StandardCoverage.Partial, "Frequency, duration and source per act; a screening indicator only, never a legal finding."),
+                E("Worker consultation and organisational follow-up", StandardCoverage.Missing, "Individual self-assessment cannot substitute for worker participation or an action plan."),
+                E("Validation and calibrated thresholds", StandardCoverage.Missing, "Items and bands are research-informed hypotheses pending pilot validation."),
+            ]),
     ];
 
     public static ToolStandardRow? For(string toolCode) =>

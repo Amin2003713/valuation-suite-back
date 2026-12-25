@@ -1,3 +1,4 @@
+using Application.Email;
 using Application.Interfaces.Base;
 using Application.Messaging;
 using Application.Security;
@@ -5,6 +6,7 @@ using Common.Exceptions;
 using Domain.Messaging;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace RequestHandlers.Messaging;
 
@@ -13,7 +15,10 @@ namespace RequestHandlers.Messaging;
 ///     the free-text fields and quarantines anything that looks like an attack
 ///     instead of putting it in the team's inbox.
 /// </summary>
-public sealed class SubmitContactMessageHandler(ICommandRepository<ContactMessage> contactCommands)
+public sealed class SubmitContactMessageHandler(
+    ICommandRepository<ContactMessage> contactCommands,
+    IEmailSender emailSender,
+    IOptions<EmailOptions> emailOptions)
     : IRequestHandler<SubmitContactMessageCommand, Guid>
 {
     public async Task<Guid> Handle(SubmitContactMessageCommand request, CancellationToken ct)
@@ -62,6 +67,24 @@ public sealed class SubmitContactMessageHandler(ICommandRepository<ContactMessag
         contactCommands.Add(entity, saveNow: false);
         await contactCommands.SaveChangesAsync(ct);
 
+        if (!isSpam)
+        {
+            var opts = emailOptions.Value;
+
+            // Acknowledge to the sender.
+            var (ackSubject, ackHtml, ackText) = EmailTemplates.ContactAck(name);
+            await emailSender.SendAsync(new EmailMessage(email, ackSubject, ackHtml, ackText), ct);
+
+            // Notify the team inbox when configured.
+            if (!string.IsNullOrWhiteSpace(opts.NotifyEmail))
+            {
+                var (alertSubject, alertHtml, alertText) =
+                    EmailTemplates.AdminContactAlert(name, email, subject, message);
+                await emailSender.SendAsync(
+                    new EmailMessage(opts.NotifyEmail, alertSubject, alertHtml, alertText, ReplyTo: email), ct);
+            }
+        }
+
         return entity.Id;
     }
 
@@ -70,7 +93,10 @@ public sealed class SubmitContactMessageHandler(ICommandRepository<ContactMessag
 }
 
 /// <summary>Public newsletter subscribe. Idempotent per lower-cased address.</summary>
-public sealed class SubscribeNewsletterHandler(ICommandRepository<NewsletterSubscriber> subscriberCommands)
+public sealed class SubscribeNewsletterHandler(
+    ICommandRepository<NewsletterSubscriber> subscriberCommands,
+    IEmailSender emailSender,
+    IOptions<EmailOptions> emailOptions)
     : IRequestHandler<SubscribeNewsletterCommand, bool>
 {
     public async Task<bool> Handle(SubscribeNewsletterCommand request, CancellationToken ct)
@@ -89,6 +115,8 @@ public sealed class SubscribeNewsletterHandler(ICommandRepository<NewsletterSubs
         var existing = await subscriberCommands.Table
             .FirstOrDefaultAsync(s => s.EmailKey == emailKey, ct);
 
+        var sendWelcome = existing is null || !existing.IsActive;
+
         if (existing is null)
         {
             subscriberCommands.Add(new NewsletterSubscriber
@@ -105,6 +133,14 @@ public sealed class SubscribeNewsletterHandler(ICommandRepository<NewsletterSubs
         }
 
         await subscriberCommands.SaveChangesAsync(ct);
+
+        if (sendWelcome)
+        {
+            var appUrl = (emailOptions.Value.AppUrl ?? "http://localhost:3000").TrimEnd('/');
+            var (subject, html, text) = EmailTemplates.NewsletterWelcome(email, appUrl);
+            await emailSender.SendAsync(new EmailMessage(email, subject, html, text), ct);
+        }
+
         return true;
     }
 }

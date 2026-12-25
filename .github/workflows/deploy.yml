@@ -47,15 +47,15 @@ jobs:
 
       - name: Trust server host key
         env:
-          SSH_HOST: "85.198.52.187"
+          SSH_HOST: "185.10.75.86"
         run: |
           install -m 700 -d ~/.ssh
           ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
 
       - name: Sync sources to server
         env:
-          SSHPASS: "Amin#7Xv!92QpL4"
-          SSH_HOST: "85.198.52.187"
+          SSHPASS: "Km8=4?wXA6*q5"
+          SSH_HOST: "185.10.75.86"
           SSH_USER: "root"
           DEPLOY_PATH: "/validation/back"
         run: |
@@ -73,8 +73,8 @@ jobs:
 
       - name: Rebuild and restart db + api
         env:
-          SSHPASS: "Amin#7Xv!92QpL4"
-          SSH_HOST: "85.198.52.187"
+          SSHPASS: "Km8=4?wXA6*q5"
+          SSH_HOST: "185.10.75.86"
           SSH_USER: "root"
           DEPLOY_PATH: "/validation/back"
         run: |
@@ -83,8 +83,8 @@ jobs:
 
       - name: Smoke test
         env:
-          SSHPASS: "Amin#7Xv!92QpL4"
-          SSH_HOST: "85.198.52.187"
+          SSHPASS: "Km8=4?wXA6*q5"
+          SSH_HOST: "185.10.75.86"
           SSH_USER: "root"
         run: |
           for i in $(seq 1 30); do

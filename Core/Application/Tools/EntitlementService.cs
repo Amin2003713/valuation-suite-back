@@ -1,4 +1,5 @@
 using Application.Interfaces.Base;
+using Application.Payments;
 using Common.Exceptions;
 using Domain.Payments;
 using Domain.Tools;
@@ -20,7 +21,9 @@ public record PackageRow(
 /// <summary>What the current user owns, for the "my accesses" panel.</summary>
 public record MyAccessRow(string ToolCode, bool Pro, bool Granted, DateTime? ExpiresAt);
 
-public record PricingCatalogResponse(List<ToolPriceRow> Tools, List<PackageRow> Packages, List<MyAccessRow> MyAccesses);
+public record PricingCatalogResponse(
+    List<ToolPriceRow> Tools, List<PackageRow> Packages, List<MyAccessRow> MyAccesses,
+    bool PromoActive = false, string? PromoMode = null, DateTime? PromoEndsAt = null);
 
 /// <summary>
 ///     Single source of truth for "which advanced sections may this user see":
@@ -48,7 +51,8 @@ public sealed class EntitlementService(
     ICommandRepository<UserToolAccess> grantCommands,
     IQueryRepository<UserToolAccess> grants,
     IQueryRepository<Payment> payments,
-    IQueryRepository<ToolForm> forms) : IEntitlementService
+    IQueryRepository<ToolForm> forms,
+    IPaymentSettingsProvider paymentSettings) : IEntitlementService
 {
     public async Task<bool> IsProAsync(Guid userId, CancellationToken ct = default)
     {
@@ -70,6 +74,11 @@ public sealed class EntitlementService(
             return true;
 
         var now = DateTime.UtcNow;
+
+        /* Free-usage period: all tools are free for everyone while the window is open. */
+        var promo = await paymentSettings.GetAsync(ct);
+        if (promo.IsAllFreeActive(now))
+            return true;
         if (await grants.TableNoTracking.AnyAsync(
                 g => g.UserId == userId && g.ToolCode == toolCode &&
                      (g.ExpiresAt == null || g.ExpiresAt > now), ct))

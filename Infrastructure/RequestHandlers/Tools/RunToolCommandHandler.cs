@@ -114,6 +114,7 @@ public sealed class RunToolCommandHandler(
     IOptions<LanguageOptions> languageOptions,
     ICurrentUserAccessor currentUser,
     IQueryRepository<Domain.Users.ApplicationUser> usersQueries,
+    IQueryRepository<ToolForm> toolForms,
     IMemoryCache cache) : IRequestHandler<RunToolCommand, ToolRunResponse>
 {
     /// <summary>
@@ -130,6 +131,16 @@ public sealed class RunToolCommandHandler(
     {
         if (currentUser.UserId == Guid.Empty)
             throw Common.Exceptions.ValuationException.Forbidden("برای اجرای ابزار ابتدا وارد حساب خود شوید.");
+
+        /* Deactivated tools and staff-only valuation tools cannot be run by
+         * non-staff users, even if they call the endpoint directly. */
+        if (!currentUser.IsStaff)
+        {
+            var toolRow = await toolForms.TableNoTracking
+                .FirstOrDefaultAsync(t => t.ToolCode == request.ToolCode, ct);
+            if (toolRow is null || !toolRow.IsPublished || toolRow.IsHiddenForUsers())
+                throw Common.Exceptions.ValuationException.Forbidden("این ابزار در دسترس شما نیست.");
+        }
 
         /* Company-profile gate: every run needs the user's company name and
          * industry (the spider-web benchmarks group results by industry). The
