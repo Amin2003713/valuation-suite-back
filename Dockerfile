@@ -3,7 +3,7 @@ FROM dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 
-COPY NuGet.Config ./
+
 COPY valuation-suite.sln ./
 COPY Common/Common.csproj                                    Common/
 COPY Core/Domain/Domain.csproj                               Core/Domain/
