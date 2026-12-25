@@ -256,6 +256,17 @@ public sealed class GetAdminToolStatsQueryHandler(IToolSubmissionQueries submiss
                         list.Add((key, ds));
                 }
             }
+            else if (root.TryGetProperty("paramAvgs", out var paramAvgs) && paramAvgs.ValueKind == JsonValueKind.Array)
+            {
+                // PVI: paramAvgs[] — 15 parameter averages (0–10) → ×10 = 0–100.
+                var idx = 0;
+                foreach (var v in paramAvgs.EnumerateArray())
+                {
+                    if (v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) && d >= 0 && d <= 10)
+                        list.Add(($"p{idx}", d * 10));
+                    idx++;
+                }
+            }
             else if (root.TryGetProperty("patents", out var patents) && patents.ValueKind == JsonValueKind.Array)
             {
                 // IPscore: patents[].scores { legal, tech, market, finance, strategy } (0–100).

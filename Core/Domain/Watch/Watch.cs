@@ -16,7 +16,6 @@ public sealed class WatchProfile : BaseEntity
     public string? Applicants { get; set; }
     public string? Jurisdictions { get; set; }
     public string? NiceClasses { get; set; }
-    public bool IsActive { get; set; } = true;
     public DateTime? LastRunAt { get; set; }
 }
 

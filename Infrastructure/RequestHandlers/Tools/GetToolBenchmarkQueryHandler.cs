@@ -158,8 +158,8 @@ public sealed class GetToolBenchmarkQueryHandler(
 
     /// <summary>
     ///     Pulls 0-100-normalizable metric scores out of a stored result JSON:
-    ///     sections[] { key, score|percent }, indicators[] { key, score },
-    ///     or a top-level numeric map (stepScores style).
+    ///     rows[] / sections[] / indicators[] / domains[] / patents[] /
+    ///     paramAvgs[] (PVI), or a top-level numeric map (stepScores style).
     /// </summary>
     private static Dictionary<string, double> ExtractMetrics(string resultJson)
     {
@@ -257,6 +257,19 @@ public sealed class GetToolBenchmarkQueryHandler(
                             if (prop.Value.ValueKind == JsonValueKind.Number && prop.Value.TryGetDouble(out var d) && d >= 0 && d <= 100)
                                 metrics[prop.Name] = d;
                         }
+                    }
+                }
+                else if (root.TryGetProperty("paramAvgs", out var paramAvgs) && paramAvgs.ValueKind == JsonValueKind.Array)
+                {
+                    // PVI: paramAvgs[] — 15 parameter averages on a 0–10 scale; the
+                    // radar scale is 0–100, so report avg×10. Keyed by model order
+                    // (p0…p14) so every submission aggregates per parameter.
+                    var idx = 0;
+                    foreach (var v in paramAvgs.EnumerateArray())
+                    {
+                        if (v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) && d >= 0 && d <= 10)
+                            metrics[$"p{idx}"] = d * 10;
+                        idx++;
                     }
                 }
                 else if (root.TryGetProperty("total", out var totEl) && totEl.ValueKind == JsonValueKind.Number && totEl.TryGetDouble(out var tot)
