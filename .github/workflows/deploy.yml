@@ -35,9 +35,6 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
-      - name: Build
-        run: dotnet build valuation-suite.sln -c Release
-
       - name: Install sshpass
         run: |
           if ! command -v sshpass >/dev/null; then
