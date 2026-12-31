@@ -37,6 +37,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      network: host
       args:
         BUILD_CONFIGURATION: Release
     container_name: valuation-api
