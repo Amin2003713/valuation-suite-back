@@ -20,6 +20,16 @@ public sealed class EmailOptions
     /// <summary>Public web app URL used for links inside emails.</summary>
     public string AppUrl { get; set; } = "http://localhost:3000";
 
+    /// <summary>Resend SMTP host. The SMTP username is "resend" and the password is the API key.</summary>
+    public const string DefaultSmtpHost = "smtp.resend.com";
+
+    /// <summary>Resend SMTP port with STARTTLS.</summary>
+    public const int DefaultSmtpPort = 587;
+
+    public string SmtpHost { get; set; } = DefaultSmtpHost;
+
+    public int SmtpPort { get; set; } = DefaultSmtpPort;
+
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey);
 }
 

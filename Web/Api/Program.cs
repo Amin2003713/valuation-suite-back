@@ -158,14 +158,8 @@ public class Program
             if (string.IsNullOrWhiteSpace(o.AppUrl))
                 o.AppUrl = "http://localhost:3000";
         });
-        // Resend HTTP API client. DNS for api.resend.com goes through Cloudflare /
-        // Google DNS-over-HTTPS so email keeps working on Iranian servers whose
-        // system resolver cannot reach the API domain. Failed sends are logged and
-        // return false from the sender.
-        builder.Services.AddHttpClient("Resend", c =>
-        {
-            c.Timeout = TimeSpan.FromSeconds(30);
-        }).ConfigurePrimaryHttpMessageHandler(() => Web.Api.Services.ResendHttpHandler.Create());
+        // Resend SMTP sender (smtp.resend.com, STARTTLS). Failed sends are logged
+        // and return false from the sender.
         builder.Services.AddTransient<IEmailSender, Web.Api.Services.ResendEmailSender>();
 
         // ---- Zarinpal payment gateway ----

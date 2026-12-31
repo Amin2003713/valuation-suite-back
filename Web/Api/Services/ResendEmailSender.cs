@@ -1,25 +1,22 @@
-using System.Net.Http.Headers;
+using System.Net;
+using System.Net.Mail;
 using System.Text;
-using System.Text.Json;
 using Application.Email;
 using Microsoft.Extensions.Options;
 
 namespace Web.Api.Services;
 
 /// <summary>
-///     Resend transactional email sender. Sends through the Resend HTTP API with
-///     the named "Resend" HttpClient, whose connections resolve api.resend.com via
-///     Cloudflare/Google DNS-over-HTTPS (see <see cref="ResendHttpHandler"/>) — the
-///     system DNS of Iranian servers cannot resolve or reach the API reliably.
-///     When no API key is configured the message is only logged, so local
-///     development and tests keep working.
+///     Resend transactional email sender. Sends through the Resend SMTP server
+///     (smtp.resend.com, STARTTLS) with the username "resend" and the API key as
+///     the password. When no API key is configured the message is only logged, so
+///     local development and tests keep working.
 /// </summary>
 public sealed class ResendEmailSender(
-    IHttpClientFactory httpClientFactory,
     IOptions<EmailOptions> options,
     ILogger<ResendEmailSender> logger) : IEmailSender
 {
-    private const string ApiUrl = "https://api.resend.com/emails";
+    private const string SmtpUser = "resend";
 
     private EmailOptions Settings => options.Value;
 
@@ -40,42 +37,44 @@ public sealed class ResendEmailSender(
 
         var fromEmail = NormalizeFromAddress(Settings.FromEmail);
         var from = string.IsNullOrWhiteSpace(Settings.FromName)
-            ? fromEmail
-            : $"{Settings.FromName} <{fromEmail}>";
-
-        var payload = new Dictionary<string, object?>
-        {
-            ["from"] = from,
-            ["to"] = new[] { message.To.Trim() },
-            ["subject"] = message.Subject,
-            ["html"] = message.Html,
-        };
-        if (!string.IsNullOrWhiteSpace(message.Text)) payload["text"] = message.Text;
-        if (!string.IsNullOrWhiteSpace(message.ReplyTo)) payload["reply_to"] = message.ReplyTo.Trim();
+            ? new MailAddress(fromEmail)
+            : new MailAddress(fromEmail, Settings.FromName, Encoding.UTF8);
 
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, ApiUrl)
+            using var mail = new MailMessage
             {
-                Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json"),
+                From = from,
+                Subject = message.Subject,
+                SubjectEncoding = Encoding.UTF8,
+                Body = message.Html,
+                BodyEncoding = Encoding.UTF8,
+                IsBodyHtml = true,
             };
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Settings.ApiKey.Trim());
+            mail.To.Add(new MailAddress(message.To.Trim()));
+            if (!string.IsNullOrWhiteSpace(message.ReplyTo))
+                mail.ReplyToList.Add(new MailAddress(message.ReplyTo.Trim()));
 
-            var client = httpClientFactory.CreateClient("Resend");
-            using var response = await client.SendAsync(request, ct);
-            if (response.IsSuccessStatusCode)
-                return true;
+            var host = string.IsNullOrWhiteSpace(Settings.SmtpHost)
+                ? EmailOptions.DefaultSmtpHost
+                : Settings.SmtpHost.Trim();
+            var port = Settings.SmtpPort <= 0 ? EmailOptions.DefaultSmtpPort : Settings.SmtpPort;
 
-            var body = await response.Content.ReadAsStringAsync(ct);
-            if (body.Length > 500) body = body[..500];
-            logger.LogError(
-                "Resend rejected email to {To}: HTTP {Status} {Body}",
-                message.To, (int)response.StatusCode, body);
-            return false;
+            using var client = new SmtpClient(host, port)
+            {
+                EnableSsl = true,
+                DeliveryMethod = SmtpDeliveryMethod.Network,
+                UseDefaultCredentials = false,
+                Credentials = new NetworkCredential(SmtpUser, Settings.ApiKey.Trim()),
+                Timeout = 30000,
+            };
+
+            await client.SendMailAsync(mail, ct);
+            return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogError(ex, "Resend request failed for {To}", message.To);
+            logger.LogError(ex, "Resend SMTP send failed for {To}", message.To);
             return false;
         }
     }
@@ -83,7 +82,7 @@ public sealed class ResendEmailSender(
     /// <summary>
     ///     Resend requires a full sender address. Deployments sometimes configure
     ///     only the verified domain (e.g. "mail.example.com"); prefix a noreply
-    ///     mailbox so the request is valid instead of being rejected with 422.
+    ///     mailbox so the message is valid instead of being rejected.
     /// </summary>
     private static string NormalizeFromAddress(string? configured)
     {
