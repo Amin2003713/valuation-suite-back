@@ -16,7 +16,8 @@ namespace Web.Api.Services;
 /// </summary>
 public sealed class ResendEmailSender(
     IOptions<EmailOptions> options,
-    ILogger<ResendEmailSender> logger) : IEmailSender
+    ILogger<ResendEmailSender> logger
+) : IEmailSender
 {
     private const string SmtpUser = "resend";
 
@@ -33,7 +34,9 @@ public sealed class ResendEmailSender(
         {
             logger.LogWarning(
                 "Email skipped (Resend:ApiKey is not configured). To={To} Subject={Subject}",
-                message.To, message.Subject);
+                message.To,
+                message.Subject);
+
             return false;
         }
 
@@ -43,29 +46,38 @@ public sealed class ResendEmailSender(
         {
             var mime = new MimeMessage();
             mime.From.Add(string.IsNullOrWhiteSpace(Settings.FromName)
-                ? new MailboxAddress(string.Empty, fromEmail)
+                ? new MailboxAddress(string.Empty,      fromEmail)
                 : new MailboxAddress(Settings.FromName, fromEmail));
+
             mime.To.Add(MailboxAddress.Parse(message.To.Trim()));
             if (!string.IsNullOrWhiteSpace(message.ReplyTo))
                 mime.ReplyTo.Add(MailboxAddress.Parse(message.ReplyTo.Trim()));
+
             mime.Subject = message.Subject;
 
             var body = new BodyBuilder
             {
                 HtmlBody = message.Html,
             };
+
             if (!string.IsNullOrWhiteSpace(message.Text))
                 body.TextBody = message.Text;
+
             mime.Body = body.ToMessageBody();
 
             var host = string.IsNullOrWhiteSpace(Settings.SmtpHost)
                 ? EmailOptions.DefaultSmtpHost
                 : Settings.SmtpHost.Trim();
+
             var port = Settings.SmtpPort <= 0 ? EmailOptions.DefaultSmtpPort : Settings.SmtpPort;
 
             using var client = new SmtpClient
             {
                 Timeout = 30000,
+                // The container cannot currently retrieve certificate
+                // revocation information (CRL).
+                // Keep TLS certificate and hostname validation enabled.
+                CheckCertificateRevocation = false,RequireTLS = false
             };
 
             // Auto: implicit TLS on port 465, STARTTLS on 587.
@@ -92,6 +104,7 @@ public sealed class ResendEmailSender(
         var value = configured?.Trim() ?? string.Empty;
         if (value.Length == 0) return "onboarding@resend.dev";
         if (value.Contains('@')) return value;
+
         return $"noreply@{value.TrimStart('@')}";
     }
 }
