@@ -1,16 +1,18 @@
-using System.Net;
-using System.Net.Mail;
-using System.Text;
 using Application.Email;
+using MailKit.Net.Smtp;
+using MailKit.Security;
 using Microsoft.Extensions.Options;
+using MimeKit;
 
 namespace Web.Api.Services;
 
 /// <summary>
 ///     Resend transactional email sender. Sends through the Resend SMTP server
-///     (smtp.resend.com, STARTTLS) with the username "resend" and the API key as
-///     the password. When no API key is configured the message is only logged, so
-///     local development and tests keep working.
+///     (smtp.resend.com) with the username "resend" and the API key as the
+///     password. MailKit is used because .NET's SmtpClient does not send the
+///     login when the server offers AUTH only after STARTTLS. When no API key is
+///     configured the message is only logged, so local development and tests
+///     keep working.
 /// </summary>
 public sealed class ResendEmailSender(
     IOptions<EmailOptions> options,
@@ -36,40 +38,41 @@ public sealed class ResendEmailSender(
         }
 
         var fromEmail = NormalizeFromAddress(Settings.FromEmail);
-        var from = string.IsNullOrWhiteSpace(Settings.FromName)
-            ? new MailAddress(fromEmail)
-            : new MailAddress(fromEmail, Settings.FromName, Encoding.UTF8);
 
         try
         {
-            using var mail = new MailMessage
-            {
-                From = from,
-                Subject = message.Subject,
-                SubjectEncoding = Encoding.UTF8,
-                Body = message.Html,
-                BodyEncoding = Encoding.UTF8,
-                IsBodyHtml = true,
-            };
-            mail.To.Add(new MailAddress(message.To.Trim()));
+            var mime = new MimeMessage();
+            mime.From.Add(string.IsNullOrWhiteSpace(Settings.FromName)
+                ? new MailboxAddress(string.Empty, fromEmail)
+                : new MailboxAddress(Settings.FromName, fromEmail));
+            mime.To.Add(MailboxAddress.Parse(message.To.Trim()));
             if (!string.IsNullOrWhiteSpace(message.ReplyTo))
-                mail.ReplyToList.Add(new MailAddress(message.ReplyTo.Trim()));
+                mime.ReplyTo.Add(MailboxAddress.Parse(message.ReplyTo.Trim()));
+            mime.Subject = message.Subject;
+
+            var body = new BodyBuilder
+            {
+                HtmlBody = message.Html,
+            };
+            if (!string.IsNullOrWhiteSpace(message.Text))
+                body.TextBody = message.Text;
+            mime.Body = body.ToMessageBody();
 
             var host = string.IsNullOrWhiteSpace(Settings.SmtpHost)
                 ? EmailOptions.DefaultSmtpHost
                 : Settings.SmtpHost.Trim();
             var port = Settings.SmtpPort <= 0 ? EmailOptions.DefaultSmtpPort : Settings.SmtpPort;
 
-            using var client = new SmtpClient(host, port)
+            using var client = new SmtpClient
             {
-                EnableSsl = true,
-                DeliveryMethod = SmtpDeliveryMethod.Network,
-                UseDefaultCredentials = false,
-                Credentials = new NetworkCredential(SmtpUser, Settings.ApiKey.Trim()),
                 Timeout = 30000,
             };
 
-            await client.SendMailAsync(mail, ct);
+            // Auto: implicit TLS on port 465, STARTTLS on 587.
+            await client.ConnectAsync(host, port, SecureSocketOptions.Auto, ct);
+            await client.AuthenticateAsync(SmtpUser, Settings.ApiKey.Trim(), ct);
+            await client.SendAsync(new SmtpSendRequest(mime), ct);
+            await client.DisconnectAsync(true, ct);
             return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
