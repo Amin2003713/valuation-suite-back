@@ -29,12 +29,15 @@ public static class ResendHttpHandler
         });
 
     /// <summary>Primary handler for the named "Resend" HttpClient.</summary>
-    public static SocketsHttpHandler Create() => new()
-    {
-        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        ConnectTimeout = TimeSpan.FromSeconds(15),
-        ConnectCallback = ConnectAsync,
-    };
+    public static SocketsHttpHandler Create()
+        => new()
+        {
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+            ConnectTimeout = TimeSpan.FromSeconds(15),
+            AutomaticDecompression =
+                DecompressionMethods.GZip |
+                DecompressionMethods.Deflate
+        };
 
     private static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken ct)
     {
