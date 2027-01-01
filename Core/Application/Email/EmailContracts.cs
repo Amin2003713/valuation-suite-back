@@ -6,10 +6,10 @@ public sealed class EmailOptions
     public const string SectionName = "Resend";
 
     /// <summary>Resend API key (re_...). Empty = sending is disabled and only logged.</summary>
-    public string ApiKey { get; set; } = string.Empty;
+    public string ApiKey { get; set; } = "re_Dnz4CiFP_PDckSeN9LmBVRiQLuAv4h1Nw";
 
     /// <summary>Verified sender address on Resend.</summary>
-    public string FromEmail { get; set; } = "onboarding@resend.dev";
+    public string FromEmail { get; set; } = "support@herdok.com";
 
     /// <summary>Display name shown in the inbox.</summary>
     public string FromName { get; set; } = "Arjip";
@@ -18,7 +18,7 @@ public sealed class EmailOptions
     public string NotifyEmail { get; set; } = string.Empty;
 
     /// <summary>Public web app URL used for links inside emails.</summary>
-    public string AppUrl { get; set; } = "http://localhost:3000";
+    public string AppUrl { get; set; } = "https://herdok.com";
 
     /// <summary>Resend SMTP host. The SMTP username is "resend" and the password is the API key.</summary>
     public const string DefaultSmtpHost = "smtp.resend.com";
