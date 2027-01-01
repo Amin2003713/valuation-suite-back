@@ -1,3 +1,4 @@
+
 using Application.Email;
 using MailKit.Net.Smtp;
 using MailKit.Security;
@@ -7,104 +8,157 @@ using MimeKit;
 namespace Web.Api.Services;
 
 /// <summary>
-///     Resend transactional email sender. Sends through the Resend SMTP server
-///     (smtp.resend.com) with the username "resend" and the API key as the
-///     password. MailKit is used because .NET's SmtpClient does not send the
-///     login when the server offers AUTH only after STARTTLS. When no API key is
-///     configured the message is only logged, so local development and tests
-///     keep working.
+/// Sends transactional emails through Resend SMTP.
+/// Username: resend
+/// Password: Resend API key.
 /// </summary>
 public sealed class ResendEmailSender(
     IOptions<EmailOptions> options,
     ILogger<ResendEmailSender> logger
 ) : IEmailSender
 {
-    private const string SmtpUser = "resend";
+    private const string SmtpUsername = "resend";
 
     private EmailOptions Settings => options.Value;
 
-    public bool IsConfigured => Settings.IsConfigured;
+    public bool IsConfigured =>
+        !string.IsNullOrWhiteSpace(Settings.ApiKey) &&
+        !string.IsNullOrWhiteSpace(Settings.FromEmail);
 
-    public async Task<bool> SendAsync(EmailMessage message, CancellationToken ct = default)
+    public async Task<bool> SendAsync(
+        EmailMessage message,
+        CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(message.To))
+        {
+            logger.LogWarning("Email sending skipped: recipient is empty.");
             return false;
+        }
 
         if (!IsConfigured)
         {
             logger.LogWarning(
-                "Email skipped (Resend:ApiKey is not configured). To={To} Subject={Subject}",
-                message.To,
-                message.Subject);
+                "Email sending skipped: Resend configuration is incomplete.");
 
             return false;
         }
 
-        var fromEmail = NormalizeFromAddress(Settings.FromEmail);
-
         try
         {
-            var mime = new MimeMessage();
-            mime.From.Add(string.IsNullOrWhiteSpace(Settings.FromName)
-                ? new MailboxAddress(string.Empty,      fromEmail)
-                : new MailboxAddress(Settings.FromName, fromEmail));
-
-            mime.To.Add(MailboxAddress.Parse(message.To.Trim()));
-            if (!string.IsNullOrWhiteSpace(message.ReplyTo))
-                mime.ReplyTo.Add(MailboxAddress.Parse(message.ReplyTo.Trim()));
-
-            mime.Subject = message.Subject;
-
-            var body = new BodyBuilder
-            {
-                HtmlBody = message.Html,
-            };
-
-            if (!string.IsNullOrWhiteSpace(message.Text))
-                body.TextBody = message.Text;
-
-            mime.Body = body.ToMessageBody();
-
             var host = string.IsNullOrWhiteSpace(Settings.SmtpHost)
-                ? EmailOptions.DefaultSmtpHost
+                ? "smtp.resend.com"
                 : Settings.SmtpHost.Trim();
 
-            var port = Settings.SmtpPort <= 0 ? EmailOptions.DefaultSmtpPort : Settings.SmtpPort;
+            // Port 465 uses implicit TLS.
+            var port = Settings.SmtpPort <= 0
+                ? 465
+                : Settings.SmtpPort;
+
+            var apiKey = Settings.ApiKey.Trim();
+
+            var fromEmail = NormalizeFromAddress(Settings.FromEmail);
+
+            var mime = BuildMessage(message, fromEmail);
 
             using var client = new SmtpClient
             {
-                Timeout = 30000,
-                // The container cannot currently retrieve certificate
-                // revocation information (CRL).
+                Timeout = 30_000,
+                
                 // Keep TLS certificate and hostname validation enabled.
-                CheckCertificateRevocation = false,RequireTLS = false
+                // Disable only certificate revocation checks.
+                CheckCertificateRevocation = false ,RequireTLS = false
             };
 
-            // Auto: implicit TLS on port 465, STARTTLS on 587.
-            await client.ConnectAsync(host, port, SecureSocketOptions.Auto, ct);
-            await client.AuthenticateAsync(SmtpUser, Settings.ApiKey.Trim(), ct);
-            await client.SendAsync(new SmtpSendRequest(mime), ct);
+            // Equivalent to Nodemailer:
+            // secure: true
+            // port: 465
+            await client.ConnectAsync(
+                host,
+                port,
+                SecureSocketOptions.Auto,
+                ct);
+
+            await client.AuthenticateAsync(
+                SmtpUsername,
+                apiKey,
+                ct);
+
+            var messageId = await client.SendAsync(
+                new SmtpSendRequest(mime),
+                ct);
+
             await client.DisconnectAsync(true, ct);
+
+            logger.LogInformation(
+                "Email successfully submitted to Resend. " +
+                "Recipient={To}, MessageId={MessageId}",
+                message.To,
+                messageId);
+
             return true;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (OperationCanceledException)
         {
-            logger.LogError(ex, "Resend SMTP send failed for {To}", message.To);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(
+                ex,
+                "Resend SMTP send failed. Recipient={To}",
+                message.To);
+
             return false;
         }
     }
 
-    /// <summary>
-    ///     Resend requires a full sender address. Deployments sometimes configure
-    ///     only the verified domain (e.g. "mail.example.com"); prefix a noreply
-    ///     mailbox so the message is valid instead of being rejected.
-    /// </summary>
-    private static string NormalizeFromAddress(string? configured)
+    private MimeMessage BuildMessage(
+        EmailMessage message,
+        string fromEmail)
     {
-        var value = configured?.Trim() ?? string.Empty;
-        if (value.Length == 0) return "onboarding@resend.dev";
-        if (value.Contains('@')) return value;
+        var mime = new MimeMessage();
 
-        return $"noreply@{value.TrimStart('@')}";
+        mime.From.Add(
+            string.IsNullOrWhiteSpace(Settings.FromName)
+                ? MailboxAddress.Parse(fromEmail)
+                : new MailboxAddress(Settings.FromName, fromEmail));
+
+        mime.To.Add(MailboxAddress.Parse(message.To.Trim()));
+
+        if (!string.IsNullOrWhiteSpace(message.ReplyTo))
+        {
+            mime.ReplyTo.Add(
+                MailboxAddress.Parse(message.ReplyTo.Trim()));
+        }
+
+        mime.Subject = message.Subject ?? string.Empty;
+
+        var body = new BodyBuilder
+        {
+            HtmlBody = message.Html
+        };
+
+        if (!string.IsNullOrWhiteSpace(message.Text))
+        {
+            body.TextBody = message.Text;
+        }
+
+        mime.Body = body.ToMessageBody();
+
+        return mime;
+    }
+
+    private static string NormalizeFromAddress(string configured)
+    {
+        var value = configured.Trim();
+
+        if (!MailboxAddress.TryParse(value, out var address) ||
+            string.IsNullOrWhiteSpace(address.Address))
+        {
+            throw new InvalidOperationException(
+                "Email:FromEmail must be a valid email address.");
+        }
+
+        return address.Address;
     }
 }
